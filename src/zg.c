@@ -134,7 +134,8 @@ int zg_scene_load(ZgScene *s, int scene_id)
 		int art = len >= 32 ? zg_int(file, 12) : -1;
 		TileMap *m = malloc(sizeof(*m));
 		if (!m || art < 0 || art >= s->nimages || gfx_map_init(m, file, len, &s->image[art])) {
-			fprintf(stderr, "scene %d: map %s cannot be used (picture %d)\n", scene_id, map_path[i], art);
+			fprintf(stderr, "scene %d: map %s cannot be used (picture %d, %dx%d)\n", scene_id, map_path[i], art,
+			        art >= 0 && art < s->nimages ? s->image[art].w : 0, art >= 0 && art < s->nimages ? s->image[art].h : 0);
 			free(m);
 			free(file);
 			goto fail;
@@ -154,6 +155,7 @@ void zg_scene_free(ZgScene *s)
 {
 	for (int i = 0; i < s->nimages; i++) if (!s->image_shared[i]) free(s->image[i].px);
 	for (int i = 0; i < s->nmaps; i++) {
+		free(s->map[i]->padded);
 		free(s->map[i]);
 		free(s->mapfile[i]);
 	}

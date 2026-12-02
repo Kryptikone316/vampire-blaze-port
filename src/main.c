@@ -1,5 +1,5 @@
-/* Castle of Demon for the SF3500: the original game data run by our rewrite of
- * its engine. 30 pictures a second, two of the game's 1/60 s steps in each.
+/* Vampire Blaze for the SF3500: the original game data run by our rewrite of
+ * ZG-Engine. 30 pictures a second, two of the game's 1/60 s steps in each.
  * Run from the folder that holds the game archive (as the HCL port does). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,18 +9,15 @@
 #include "PHL.h"
 #include "data.h"
 #include "engine.h"
-#include "menu.h"
-#include "languages.h"
 #include "sound.h"
 
+#define SCENE_TITLE 1
 #define PICTURE_RATE 30
 #define STEPS_PER_PICTURE 2
-#define SCENE_TITLE 2
 
-/* Controls follow the HCL port: A jump, B attack, Start/Select menu; in menus
- * B or Start decides. In this game the scripts jump on the original's Z
- * (button 2) and attack on Shift (button 1), which also decides in menus - the
- * reverse of what its readme says. So B is button 1 and A is button 2. */
+/* Controls: the original's Shift (button 1) starts and pauses, Z (button 2) guards or dodges,
+ * X (button 3) attacks and C (button 4) jumps. On the handheld: Start is button 1, X or Y button 2,
+ * B button 3, A button 4. On the title screen A and B decide too. */
 static unsigned read_keys(int scene)
 {
 	unsigned k = 0;
@@ -28,72 +25,35 @@ static unsigned read_keys(int scene)
 	if (btnDown.held) k |= K_DOWN;
 	if (btnLeft.held) k |= K_LEFT;
 	if (btnRight.held) k |= K_RIGHT;
-	if (btnB.held) k |= K_B1;
-	if (btnA.held) k |= K_B2;
-	if (scene == SCENE_TITLE) {
-		if (btnStart.held) k |= K_B1;
-	} else {
-		if (btnStart.held || btnSelect.held) k |= K_B3;
-	}
+	if (btnStart.held) k |= K_B1;
+	if (btnX.held || btnY.held) k |= K_B2;
+	if (btnB.held) k |= K_B3;
+	if (btnA.held) k |= K_B4;
+	if (scene == SCENE_TITLE && (btnA.held || btnB.held)) k |= K_B1;
 	return k;
 }
 
-/* Settings live in system.ini beside the game archive, as in the HCL port, and
- * are written with the defaults (English, music 100%) on the first run. */
-typedef struct { int language, music; } Settings;
+/* The music volume lives in system.ini beside the game archive, written with the default on
+ * the first run. */
+static int start_scene = 1;     /* system.ini "scene=": where to begin (for testing) */
 
-/* English and Japanese keep their first names in the file; the others go by
- * their codes (languages.h) */
-static const char *language_word(int language)
-{
-	return language == ZG_ENGLISH ? "english" : language == ZG_JAPANESE ? "japanese"
-	       : zg_languages[language].code;
-}
-
-/* `line` is what follows "language="; anything unknown is English */
-static int language_named(const char *line)
-{
-	const size_t n = strcspn(line, "\r\n \t");
-	for (int i = 0; i < ZG_LANGUAGES; i++) {
-		const char *name = language_word(i), *code = zg_languages[i].code;
-		if ((n == strlen(name) && !memcmp(line, name, n)) || (n == strlen(code) && !memcmp(line, code, n)))
-			return i;
-	}
-	return ZG_ENGLISH;
-}
-
-/* replaced whole, so it is never left half written */
-static void write_settings(Settings set)
-{
-	FILE *f = fopen("system.ini.new", "w");
-	if (!f) return;
-	fputs("# language=english, japanese", f);
-	for (int i = ZG_JAPANESE + 1; i < ZG_LANGUAGES; i++) fprintf(f, ", %s", zg_languages[i].code);
-	fprintf(f, "\r\nlanguage=%s\r\n# music volume, 0 to 100\r\nmusic=%d\r\n",
-	        language_word(set.language), set.music);
-	if (fclose(f) != 0 || rename("system.ini.new", "system.ini") != 0)
-		fprintf(stderr, "settings: could not write system.ini\n");
-}
-
-static Settings read_settings(void)
+static int read_music(void)
 {
 	char line[128];
-	Settings set = { ZG_ENGLISH, 100 };
+	int music = 100;
 	FILE *f = fopen("system.ini", "r");
 	if (f) {
-		while (fgets(line, sizeof(line), f)) {
-			if (!strncmp(line, "language=", 9))
-				set.language = language_named(line + 9);
-			else if (!strncmp(line, "music=", 6))
-				set.music = atoi(line + 6);
-		}
+		while (fgets(line, sizeof(line), f))
+			if (!strncmp(line, "music=", 6)) music = atoi(line + 6);
+			else if (!strncmp(line, "scene=", 6) && atoi(line + 6) > 0) start_scene = atoi(line + 6);
 		fclose(f);
-		if (set.music < 0) set.music = 0;
-		if (set.music > 100) set.music = 100;
-	} else {
-		write_settings(set);
+		if (music < 0) music = 0;
+		if (music > 100) music = 100;
+	} else if ((f = fopen("system.ini", "w")) != NULL) {
+		fputs("# music volume, 0 to 100\r\nmusic=100\r\n", f);
+		fclose(f);
 	}
-	return set;
+	return music;
 }
 
 /* What the log says every ten seconds, for judging speed on the handheld.
@@ -158,41 +118,30 @@ int main(int argc, char **argv)
 {
 	static ZgGame game;
 	const char *where = argc > 1 ? argv[1] : ".";
-	const char *limit = getenv("COD_PICTURES");     /* PC and emulator checks */
+	const char *limit = getenv("VB_PICTURES");     /* PC and emulator checks */
 	long max_pictures = limit ? atol(limit) : 0;
 
 	setvbuf(stderr, NULL, _IOLBF, 0);
-	fprintf(stderr, "Castle of Demon port, work in progress\n");
+	fprintf(stderr, "Vampire Blaze port, work in progress\n");
 	if (data_open(where) != 0) {
 		fprintf(stderr, "cannot find the game archive in %s\n", where);
 		return 2;
 	}
 	if (PHL_Init() != 0) return 3;
-	if (zg_game_start(&game, 1) != 0) return 2;
+	const int music_level = read_music();
+	if (start_scene != 1) fprintf(stderr, "settings: starting in scene %d\n", start_scene);
+	if (zg_game_start(&game, start_scene) != 0) return 2;
 	/* run from gamedata/: saves stay there, the port's translations are in
 	 * ../lang */
 	game.save_dir = ".";
-	game.lang_dir = getenv("COD_LANG_DIR") ? getenv("COD_LANG_DIR") : "../lang";
-	const Settings settings = read_settings();
-	game.language = settings.language;
-	fprintf(stderr, "settings: language %s, music %d%%\n",
-	        language_word(game.language), settings.music);
+	fprintf(stderr, "settings: music %d%%\n", music_level);
 
 	int sound = sound_open() == 0;
 	if (sound) {
-		sound_set_music_level(settings.music);
+		sound_set_music_level(music_level);
 		if (PHL_AudioStart(sound_mix) != 0) sound = 0;
 	}
 	if (!sound) fprintf(stderr, "sound: none\n");
-	static PortMenu menu;
-	menu_init(&menu, settings.music);
-	/* the port's own stages, offered under User Stage: stage 1 mirrored, and
-	 * the extra level when its recipe is there (beside the translations) */
-	menu.mirror = 1;
-	const char *recipe = getenv("COD_LEVEL_FILE") ? getenv("COD_LEVEL_FILE") : "../levels/reimagined.lvl";
-	if (access(recipe, R_OK) == 0) menu.level = recipe;
-	else fprintf(stderr, "no extra level at %s: not offered\n", recipe);
-
 	Surface screen = { SCREEN_W, SCREEN_H, PHL_Framebuffer() };
 	const int64_t period = 1000000000 / PICTURE_RATE;
 	int64_t next = PHL_Now();
@@ -217,22 +166,7 @@ int main(int argc, char **argv)
 			 * after it has been let go, so one press never acts twice */
 			unsigned k = read_keys(game.scene.id);
 			blocked &= k;
-			unsigned for_game;
-			const int was_open = menu.open;
-			const int frozen = menu_step(&menu, &game, k & ~blocked, &for_game);
-			if (sound && menu.sound >= 0) {
-				const AudioEvent click = { AUDIO_SFX, menu.sound, 0, game.scene.id };
-				sound_event(&click);
-			}
-			if (menu.changed && sound) sound_set_music_level(menu.music);
-			if (menu.changed && was_open && !menu.open) {   /* saved on leaving */
-				const Settings now = { game.language, menu.music };
-				write_settings(now);
-				fprintf(stderr, "settings: language %s, music %d%%\n",
-				        language_word(now.language), now.music);
-				menu.changed = 0;
-			}
-			if (frozen) continue;
+			const unsigned for_game = k & ~blocked;
 			const long loads = game.loads;
 			zg_game_step(&game, for_game, s == STEPS_PER_PICTURE - 1 ? &screen : NULL);
 			if (game.loads != loads) loaded = 1;    /* the same scene again, too */
@@ -245,7 +179,6 @@ int main(int argc, char **argv)
 			if (s == 0) half = PHL_Now();
 		}
 		if (game.quit) break;
-		menu_draw(&menu, &game, &screen);
 
 		const int64_t t1 = PHL_Now(), cpu1 = PHL_ThreadCpu();
 		PHL_Present();

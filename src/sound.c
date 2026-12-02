@@ -23,8 +23,8 @@
 #include "third_party/dr_mp3.h"
 
 enum { RES_SOUND = 200, RES_MUSIC = 300 };
-#define MAX_ENTRIES 256
-#define MAX_SAMPLES 64
+#define MAX_ENTRIES 1024
+#define MAX_SAMPLES 160
 #define MP3_BLOCK 1152
 #define MIX_BLOCK 512
 #define FULL_LEVEL 10000        /* the scripts' scale for volume */
@@ -241,6 +241,12 @@ void sound_event(const AudioEvent *e)
 	} else if (e->kind == AUDIO_MUSIC) {
 		const Entry *r = find(e->scene, RES_MUSIC, e->id);
 		if (r) hand_over(music_load(r->path, e->loop));
+	} else if (e->kind == AUDIO_STOP_SFX) {
+		const Entry *r = find(e->scene, RES_SOUND, e->id);
+		if (!r || r->sample < 0) return;
+		pthread_mutex_lock(&lock);
+		samples[r->sample].playing = 0;
+		pthread_mutex_unlock(&lock);
 	} else if (e->kind == AUDIO_STOP_MUSIC) {
 		hand_over(NULL);
 	} else if (e->kind == AUDIO_VOLUME) {

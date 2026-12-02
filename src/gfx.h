@@ -30,7 +30,8 @@ typedef struct {
 	int w, h;               /* in tiles */
 	int tile;               /* tile size in pixels (32 or 64) */
 	int perrow;             /* tiles to a row of the picture */
-	const Surface *art;     /* the picture the tiles are taken from */
+	uint16_t *padded;       /* a widened copy of the picture, when its width is no whole number of tiles */
+	Surface art;           /* the picture the tiles are taken from (a copy: the scene moves) */
 	const uint8_t *cells;   /* w*h tile numbers, row by row */
 	Tile tiles[256];
 } TileMap;

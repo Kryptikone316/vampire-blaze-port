@@ -31,15 +31,17 @@ enum {
 	P_DRIFTSUMX = 0x0e8, P_DRIFTSUMY = 0x0ec,     /* float */
 	P_AIM = 0x16c
 };
-enum { MOVE_GRAVITY_MAP = 3, MOVE_VECTOR = 4, MOVE_NATURAL = 5, MOVE_NATURAL_MAP = 6, MOVE_GATHER = 10 };
-enum { DRAW_PAPER = 4, DRAW_GRAIN = 9, DRAW_DUST = 10, DRAW_LINE = 14, DRAW_SHARD = 15,
+enum { MOVE_ADD = 1, MOVE_GRAVITY = 2, MOVE_GRAVITY_MAP = 3, MOVE_VECTOR = 4, MOVE_NATURAL = 5, MOVE_NATURAL_MAP = 6, MOVE_GATHER = 10 };
+enum { DRAW_DOTS_TRAIL = 2, DRAW_LINE_TRAIL = 3, DRAW_GRAIN_TRAIL = 8, DRAW_PAPER = 4, DRAW_GRAIN = 9, DRAW_DUST = 10, DRAW_LINE = 14, DRAW_SHARD = 15,
        DRAW_SPRITE = 16, DRAW_SPRITE_ONCE = 18 };
 #define MAX_PARTICLES 8192
+#define HISTORY_MAX 10
 
 struct ZgParticle {
 	int32_t alive;          /* 0 free; else frames lived, below 0 while ending */
 	float x, y, px, py;     /* now, and before this step's movement */
 	float vx, vy, dir, speed;
+	float hx[HISTORY_MAX], hy[HISTORY_MAX];     /* where it was the last few steps, newest first */
 };
 
 #define I(off)    zg_geti(g, ev, (off))
@@ -74,12 +76,12 @@ void zg_particles_start(ZgGame *g)
 		const int n = total_of(g, ev), move = I(P_MOVE), draw = I(P_DRAW);
 		zg_seti(g, ev, P_LIVE, 0);
 		g->particles[ev] = calloc(n ? (size_t)n : 1, sizeof(struct ZgParticle));
-		const int moves = move == 0 || move == MOVE_GRAVITY_MAP || move == MOVE_VECTOR
+		const int moves = move == 0 || move == MOVE_ADD || move == MOVE_GRAVITY || (move >= 7 && move <= 9) || move == MOVE_GRAVITY_MAP || move == MOVE_VECTOR
 		                  || move == MOVE_NATURAL || move == MOVE_NATURAL_MAP || move == MOVE_GATHER;
-		const int draws = draw == 0 || draw == DRAW_PAPER || draw == DRAW_GRAIN || draw == DRAW_DUST
+		const int draws = draw == 0 || draw == DRAW_DOTS_TRAIL || draw == DRAW_LINE_TRAIL || draw == DRAW_GRAIN_TRAIL || draw == DRAW_PAPER || draw == DRAW_GRAIN || draw == DRAW_DUST
 		                  || draw == DRAW_LINE || draw == DRAW_SHARD || draw == DRAW_SPRITE
 		                  || draw == DRAW_SPRITE_ONCE;
-		if (!moves || !draws || I(P_HISTORY) || I(P_RING) || I(P_AIM))
+		if (!moves || !draws || I(P_RING) || I(P_AIM))
 			fprintf(stderr, "particles: event %d of scene %d uses settings not written yet "
 			        "(movement %d, drawing %d, history %d, ring %d, aim %d)\n",
 			        ev, g->scene.id, move, draw, I(P_HISTORY), I(P_RING), I(P_AIM));
@@ -111,6 +113,7 @@ static void create(ZgGame *g, int ev, struct ZgParticle *p)
 	p->vy = (float)((double)zg_dir_y(256, dir) * p->speed * dt * 0.0001);
 	p->px = p->x;
 	p->py = p->y;
+	for (int k = 0; k < HISTORY_MAX; k++) { p->hx[k] = p->x; p->hy[k] = p->y; }
 	p->alive = 1;
 }
 
@@ -252,11 +255,15 @@ static void move(ZgGame *g, int ev, struct ZgParticle *p)
 	const float dt = (float)I(P_DELTA) * 0.01f;
 	const float was_x = p->x, was_y = p->y;
 	switch (I(P_MOVE)) {
+	case MOVE_ADD:
+		travel(p, dt);
+		break;
+	case MOVE_GRAVITY:
 	case MOVE_GRAVITY_MAP:
 		p->vx += (float)I(P_GRAVITYX) * 0.01f;
 		p->vy += (float)I(P_GRAVITY) * 0.01f;
 		travel(p, dt);
-		hit_map(g, ev, p, was_x, was_y);
+		if (I(P_MOVE) == MOVE_GRAVITY_MAP) hit_map(g, ev, p, was_x, was_y);
 		break;
 	case MOVE_NATURAL:
 	case MOVE_NATURAL_MAP: {
@@ -273,6 +280,7 @@ static void move(ZgGame *g, int ev, struct ZgParticle *p)
 		if (I(P_MOVE) == MOVE_NATURAL_MAP) hit_map(g, ev, p, was_x, was_y);
 		break;
 	}
+	case 7: case 8: case 9:             /* gather along an axis, or to the centre */
 	case MOVE_GATHER: {
 		/* turn toward the centre of an event */
 		const int to = I(P_GATHER);
@@ -419,6 +427,28 @@ static void draw(ZgGame *g, int ev, const struct ZgParticle *p, int ox, int oy, 
 		dot(dst, x, y + 1, c);
 		dot(dst, x + 1, y + 1, c);
 		break;
+	case DRAW_DOTS_TRAIL: case DRAW_GRAIN_TRAIL: {
+		const int n = I(P_HISTORY) < HISTORY_MAX ? I(P_HISTORY) : HISTORY_MAX;
+		for (int k = 0; k < n; k++) {
+			const uint16_t ck = faded(g, ev, p->alive + k * (I(P_LIFE) / (n + 1) + 1));
+			const int hx = (int)p->hx[k] + ox, hy = (int)p->hy[k] + oy;
+			if (style == DRAW_GRAIN_TRAIL) { half_dot(dst, hx - 1, hy, ck); half_dot(dst, hx + 1, hy, ck);
+				half_dot(dst, hx, hy - 1, ck); half_dot(dst, hx, hy + 1, ck); }
+			dot(dst, hx, hy, ck);
+		}
+		dot(dst, x, y, c);
+		break;
+	}
+	case DRAW_LINE_TRAIL: {
+		const int n = I(P_HISTORY) < HISTORY_MAX ? I(P_HISTORY) : HISTORY_MAX;
+		int fx = x, fy = y;
+		for (int k = 0; k < n; k++) {
+			const int hx = (int)p->hx[k] + ox, hy = (int)p->hy[k] + oy;
+			line(dst, fx, fy, hx, hy, faded(g, ev, p->alive + (k + 1) * (I(P_LIFE) / (n + 1) + 1)));
+			fx = hx; fy = hy;
+		}
+		break;
+	}
 	case DRAW_LINE:         /* from where it was to where it is */
 		line(dst, (int)p->px + ox, (int)p->py + oy, x, y, c);
 		break;
@@ -482,6 +512,9 @@ void zg_particles_step(ZgGame *g, int ev, Surface *dst)
 		if (!p->alive) continue;
 		p->px = p->x;
 		p->py = p->y;
+		for (int k = HISTORY_MAX - 1; k > 0; k--) { p->hx[k] = p->hx[k - 1]; p->hy[k] = p->hy[k - 1]; }
+		p->hx[0] = p->x;
+		p->hy[0] = p->y;
 		if (p->alive > 0) move(g, ev, p);
 		if (dst) draw(g, ev, p, ox, oy, dst);
 		p->alive++;

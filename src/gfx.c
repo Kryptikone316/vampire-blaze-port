@@ -1,5 +1,6 @@
 #include "gfx.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "third_party/font8x8_basic.h"
@@ -108,8 +109,18 @@ int gfx_map_init(TileMap *m, const uint8_t *file, long size, const Surface *art)
 	m->tile = (int)le32(file + 8);
 	m->perrow = (int)le32(file + 16);
 	if ((m->tile != 32 && m->tile != 64) || m->w <= 0 || m->h <= 0 || 32 + (long)m->w * m->h > size) return -1;
-	if (m->perrow <= 0 || m->perrow * m->tile > art->w) return -1;
-	m->art = art;
+	if (m->perrow <= 0 || m->perrow * m->tile > 4096) return -1;
+	m->padded = NULL;
+	m->art = *art;
+	if (m->perrow * m->tile > art->w) {         /* the last column of tiles hangs over: pad with black */
+		const int w = m->perrow * m->tile;
+		m->padded = calloc((size_t)w * art->h, 2);
+		if (!m->padded) return -1;
+		for (int y = 0; y < art->h; y++) memcpy(m->padded + (size_t)y * w, art->px + (size_t)y * art->w, (size_t)art->w * 2);
+		m->art.px = m->padded;
+		m->art.w = w;
+	}
+	art = &m->art;
 	m->cells = file + 32;
 	const int T = m->tile;
 	for (int n = 0; n < 256; n++) {
@@ -162,10 +173,10 @@ void gfx_map_draw(Surface *dst, const TileMap *m, int camx, int camy, int direct
 			if (t->kind == TILE_EMPTY) continue;
 			const int left = tx * T - camx;
 			const int c0 = left < 0 ? -left : 0, c1 = left + T > dst->w ? dst->w - left : T;
-			const uint16_t *art = m->art->px + (size_t)((n / m->perrow) * T) * m->art->w + (n % m->perrow) * T;
+			const uint16_t *art = m->art.px + (size_t)((n / m->perrow) * T) * m->art.w + (n % m->perrow) * T;
 			for (int r = r0; r < r1; r++) {
 				uint16_t *d = dst->px + (size_t)(top + r) * dst->w + left;
-				const uint16_t *s = art + (size_t)r * m->art->w;
+				const uint16_t *s = art + (size_t)r * m->art.w;
 				int a = c0, b = c1;
 				if (t->kind == TILE_MIXED) {
 					if (a < t->first[r]) a = t->first[r];
