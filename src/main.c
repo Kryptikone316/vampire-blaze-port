@@ -16,6 +16,7 @@
 #define SCENE_TITLE 1
 #define PICTURE_RATE 30
 #define STEPS_PER_PICTURE 2
+#define WEAPON_TIPS 6          /* the weapon-panel tip is shown for this many panels, then no more */
 #define START_DELAY 0          /* steps Start is held before it counts (0: at once; never while Select is down) */
 
 /* Controls: the original's Shift (button 1) starts and pauses, Z (button 2) guards or dodges,
@@ -48,24 +49,26 @@ static unsigned read_keys(int scene, const ZgGame *g)
 static int start_scene = 1;     /* system.ini "scene=": where to begin (for testing) */
 
 /* replaced whole, so it is never left half written */
-static void write_settings(int music, int sfx)
+static void write_settings(int music, int sfx, int hints)
 {
 	FILE *f = fopen("system.ini.new", "w");
 	if (!f) return;
-	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n", music, sfx);
+	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n# how often the weapon-panel tip has been shown\r\nweapon_tips=%d\r\n", music, sfx, hints);
 	if (fclose(f) != 0 || rename("system.ini.new", "system.ini") != 0)
 		fprintf(stderr, "settings: could not write system.ini\n");
 }
 
-static void read_settings(int *music, int *sfx)
+static void read_settings(int *music, int *sfx, int *hints)
 {
 	char line[128];
 	*music = *sfx = 100;
+	*hints = 0;
 	FILE *f = fopen("system.ini", "r");
-	if (!f) { write_settings(*music, *sfx); return; }
+	if (!f) { write_settings(*music, *sfx, *hints); return; }
 	while (fgets(line, sizeof(line), f)) {
 		if (!strncmp(line, "music=", 6)) *music = atoi(line + 6);
 		else if (!strncmp(line, "sfx=", 4)) *sfx = atoi(line + 4);
+		else if (!strncmp(line, "weapon_tips=", 12)) *hints = atoi(line + 12);
 		else if (!strncmp(line, "scene=", 6) && atoi(line + 6) > 0) start_scene = atoi(line + 6);
 	}
 	fclose(f);
@@ -211,7 +214,7 @@ int main(int argc, char **argv)
 	Options options;
 	memset(&options, 0, sizeof(options));
 	options.stage = 1;
-	read_settings(&options.music, &options.sfx);
+	read_settings(&options.music, &options.sfx, &options.hints_shown);
 	if (start_scene != 1) fprintf(stderr, "settings: starting in scene %d\n", start_scene);
 	if (zg_game_start(&game, start_scene) != 0) return 2;
 	/* run from gamedata/: saves stay there, the port's translations are in
@@ -258,7 +261,7 @@ int main(int argc, char **argv)
 			const int open = options_step(&options, ok);
 			if (options.changed && sound) { sound_set_music_level(options.music); sound_set_sfx_level(options.sfx); }
 			if (was_open && !open && options.changed) {
-				write_settings(options.music, options.sfx);
+				write_settings(options.music, options.sfx, options.hints_shown);
 				fprintf(stderr, "settings: music %d%%, effects %d%%\n", options.music, options.sfx);
 				options.changed = 0;
 			}
@@ -308,6 +311,22 @@ int main(int argc, char **argv)
 		}
 		if (game.quit) break;
 		exitmenu_draw(&exitmenu, &game, &screen);
+		/* the weapon-panel tip: while a panel is being taken (the moment to cancel), and a little after */
+		{
+			static long seen_changes, tip_until;
+			if (game.weapon_changes != seen_changes) {
+				seen_changes = game.weapon_changes;
+				if (options.hints_shown < WEAPON_TIPS) {
+					options.hints_shown++;
+					tip_until = game.steps + 60 * 4;
+					write_settings(options.music, options.sfx, options.hints_shown);
+				}
+			}
+			if (game.weapon_change && game.steps < tip_until)
+				options_banner(&screen, "NEW WEAPON!  JUMP + ATTACK now", "keeps the weapon you have.");
+			else if (game.steps < tip_until)
+				options_banner(&screen, "Tip: while a panel is being taken,", "JUMP + ATTACK together keeps your weapon.");
+		}
 
 		const int64_t t1 = PHL_Now(), cpu1 = PHL_ThreadCpu();
 		PHL_Present();

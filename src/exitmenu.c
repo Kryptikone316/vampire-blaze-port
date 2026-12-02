@@ -140,6 +140,7 @@ void exitmenu_draw(ExitMenu *m, const ZgGame *g, Surface *dst)
 		const Surface cell = { CELL_W, CELL_H, m->rows[r] };
 		gfx_blit(dst, MENU_X, MENU_Y + CELL_H * r, &cell, 0, 0, CELL_W, CELL_H, 1);
 	}
+	zg_text(dst, 292, 362, 10, gfx_rgb(150, 150, 150), "SELECT: options and help");
 	const Surface line = { CELL_W, CELL_H, m->sel ? m->orange : m->grey };
 	gfx_blit(dst, MENU_X, MENU_Y + CELL_H * 4, &line, 0, 0, CELL_W, CELL_H, 1);
 }

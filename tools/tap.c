@@ -31,6 +31,7 @@ int main(int argc, char **argv)
 			if (rand() % 8 == 0) keys |= K_DOWN;
 		}
 		zg_game_step(&g, keys, NULL);
+		{ static int was; if (g.weapon_change != was) { printf("WEAPON CHANGE %s at step %ld (g11=%d, total %ld)\n", g.weapon_change ? "begins" : "ends", i, g.global[11], g.weapon_changes); was = g.weapon_change; } }
 		if (i > 1200 && g.scene.id != 3) { printf("scene changed to %d at step %ld\n", g.scene.id, i); return 0; }
 		if (zg_geti(&g, hero, R_STATE) != ZG_ACTIVE) { same = 0; continue; }
 		{

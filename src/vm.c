@@ -551,6 +551,11 @@ static void execute(ZgGame *g, int self, int op, const int32_t *arg)
 	case 78: case 79: {     /* all_stop / all_run: event a (or var b), 0: all but this one */
 		int only = INDEX(b, a);
 		if (!only && zg_geti(g, self, R_SCRIPTID) == PAUSE_SCRIPT) g->paused = op == 78;
+		/* the scripts of the weapon panels stop everything while a new weapon is taken */
+		if (!only && (g->cur_script == 254 || g->cur_script == 540 || g->cur_script == 551 || g->cur_script == 554)) {
+			if (op == 78 && !g->weapon_change) g->weapon_changes++;
+			g->weapon_change = op == 78;
+		}
 		if (only) {
 			stop_or_run(g, only, op == 78);
 			break;
@@ -622,6 +627,8 @@ void zg_run_script(ZgGame *g, int obj, int script)
 	if (!event_ok(g, script) || depth >= 8) return;
 	const int32_t *line = g->obj[script] + 1;       /* after the state word */
 	depth++;
+	const int outer_script = g->cur_script;
+	g->cur_script = script;
 	long guard = 0;
 	zg_seti(g, obj, R_PC, 0);
 	for (;;) {
@@ -637,5 +644,6 @@ void zg_run_script(ZgGame *g, int obj, int script)
 			break;
 		}
 	}
+	g->cur_script = outer_script;
 	depth--;
 }

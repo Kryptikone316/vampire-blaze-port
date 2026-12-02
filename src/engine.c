@@ -79,6 +79,7 @@ static int load_scene(ZgGame *g, int id)
 	g->obj = obj;
 	g->loads++;
 	g->paused = 0;
+	g->weapon_change = 0;
 	g->shut_on = 0;
 	if (g->level && id == SCENE_STAGE1 && zg_level_apply(g)) {
 		fprintf(stderr, "engine: the level in %s could not be built\n", g->level);

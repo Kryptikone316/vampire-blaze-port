@@ -71,6 +71,9 @@ typedef struct {
 	unsigned char shut[ZG_SHUT_W * ZG_SHUT_H];
 	ZgMessage msg;
 	int quit;
+	int cur_script;                 /* the script being run (the innermost) */
+	int weapon_change;              /* a weapon panel has stopped the game: the moment to cancel */
+	long weapon_changes;            /* how many have begun */
 	int paused;                     /* the game is paused (its own pause menu is up) */
 	long b1_polled;                 /* the step a menu or prompt last looked at button 1 / Space */
 	int maxdraw, drawn;             /* tools: stop drawing after this many things */
