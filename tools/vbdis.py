@@ -27,7 +27,7 @@ def show(op,a):
         else: out.append(str(v))
     return name,' '.join(out)
 if __name__=='__main__':
-    hdr,recs=load(sys.argv[1]); want=[int(x) for x in sys.argv[2:]]
+    hdr,recs=load(sys.argv[1],resolve=True); want=[int(x) for x in sys.argv[2:]]
     for i,r in enumerate(recs):
         if struct.unpack_from('<i',r)[0]!=200: continue
         if want and i not in want: continue

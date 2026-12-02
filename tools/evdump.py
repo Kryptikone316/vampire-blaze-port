@@ -8,11 +8,25 @@ def decode(b):
         if c==0 and i+1<len(b): out+=bytes(b[i+1]); i+=2
         else: out.append(c); i+=1
     return bytes(out)
-def load(path):
+def load(path,resolve=False):
     o=decode(open(path,'rb').read())
     hdr=struct.unpack('<6i',o[:24])
     n=(len(o)-24)//1032
-    return hdr,[o[24+i*1032:24+(i+1)*1032] for i in range(n)]
+    recs=[o[24+i*1032:24+(i+1)*1032] for i in range(n)]
+    if resolve:     # kind 5 records stand for records of another file (as the engine does it)
+        import os
+        base=os.path.dirname(os.path.dirname(os.path.abspath(path)))
+        cache={}
+        for i in range(n):
+            v=struct.unpack('<258i',recs[i])
+            if v[0x404//4]!=5: continue
+            first,count=v[1],v[2]
+            name=recs[i][0x384:0x404].split(b'\0')[0].decode('cp932').strip().replace('\\','/').lstrip('./')
+            if name not in cache: cache[name]=load(os.path.join(base,name),False)[1]
+            src=cache[name]
+            for k in range(count):
+                if i+k<n and first+k<len(src): recs[i+k]=src[first+k]
+    return hdr,recs
 def f(v): return struct.unpack('<f',struct.pack('<i',v))[0]
 if __name__=='__main__':
     hdr,recs=load(sys.argv[1]); print('header total,ndraw,ndata,nchar,charstart,x:',hdr,'records',len(recs))
