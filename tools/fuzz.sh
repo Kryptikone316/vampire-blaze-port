@@ -32,7 +32,7 @@ int main(int argc, char **argv)
 	return 0;
 }
 C
-gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -std=gnu99 -Wall -Wno-unused-function -Isrc -o build-host/fuzz build-host/fuzz.c src/engine.c src/vm.c src/vmx.c src/collision.c src/message.c src/save.c src/level.c src/sound.c src/particle.c src/trig.c src/zg.c src/gfx.c src/draw.c src/data.c -lm -lpthread 2>&1 | grep -E "error" && exit 1
+gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -std=gnu99 -Wall -Wno-unused-function -Isrc -o build-host/fuzz build-host/fuzz.c src/engine.c src/vm.c src/vmx.c src/collision.c src/message.c src/save.c src/level.c src/sound.c src/particle.c src/trig.c src/zg.c src/patch.c src/gfx.c src/draw.c src/data.c -lm -lpthread 2>&1 | grep -E "error" && exit 1
 mkdir -p build-host/fuzz-out
 for sc in $SCENES; do
 	build-host/fuzz "$ZIP" "$sc" "$STEPS" "$SEED" build-host/fuzz-out 2>&1 | grep -a -v "^particles\|^engine:\|^script: command\|^sound:" | head -12
