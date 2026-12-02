@@ -10,7 +10,7 @@ if [ "${1:-}" = sf3500 ]; then
 	cmake -S . -B build-sf3500 -DSF3500=ON -DCMAKE_TOOLCHAIN_FILE="$TF" >/dev/null
 	cmake --build build-sf3500 -j"$(nproc)"
 	SF3500_BIN=$SF3500_TC/bin
-	for p in speedtest ratelab castleofdemon; do "$SF3500_BIN/mips-mti-linux-gnu-strip" -o build-sf3500/$p.mipsel build-sf3500/$p; done
+	for p in vampireblaze; do "$SF3500_BIN/mips-mti-linux-gnu-strip" -o build-sf3500/$p.mipsel build-sf3500/$p; done
 else
 	cmake -S . -B build-host >/dev/null
 	cmake --build build-host -j"$(nproc)"
