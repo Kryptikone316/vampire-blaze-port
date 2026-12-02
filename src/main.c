@@ -9,6 +9,7 @@
 #include "PHL.h"
 #include "data.h"
 #include "engine.h"
+#include "debug.h"
 #include "exitmenu.h"
 #include "options.h"
 #include "sound.h"
@@ -46,7 +47,7 @@ static unsigned read_keys(int scene, const ZgGame *g)
 
 /* The music volume lives in system.ini beside the game archive, written with the default on
  * the first run. */
-static int start_scene = 1;     /* system.ini "scene=": where to begin (for testing) */
+static int start_scene = 1;     /* system.ini "scene=": where to begin (debug builds only) */
 
 /* replaced whole, so it is never left half written */
 static void write_settings(int music, int sfx, int hints)
@@ -69,7 +70,9 @@ static void read_settings(int *music, int *sfx, int *hints)
 		if (!strncmp(line, "music=", 6)) *music = atoi(line + 6);
 		else if (!strncmp(line, "sfx=", 4)) *sfx = atoi(line + 4);
 		else if (!strncmp(line, "weapon_tips=", 12)) *hints = atoi(line + 12);
+#ifdef VB_DEBUG
 		else if (!strncmp(line, "scene=", 6) && atoi(line + 6) > 0) start_scene = atoi(line + 6);
+#endif
 	}
 	fclose(f);
 	if (*music < 0) *music = 0;
@@ -138,6 +141,7 @@ static void perf_report(Perf *p, int scene, int64_t now)
 
 /* Select on its own (a diagnostic for the tester): writes the game's state to the log and the picture to
  * dumpN.ppm, to find out what the game is waiting for when it seems stuck. */
+#ifdef VB_DEBUG
 /* the keys the game was given, one entry per step, newest last (shown by the dump) */
 #define KEY_HISTORY 512
 static unsigned key_history[KEY_HISTORY];
@@ -195,6 +199,8 @@ static void dump_state(const ZgGame *g, const Surface *screen, int n)
 	}
 }
 
+#endif /* VB_DEBUG */
+
 int main(int argc, char **argv)
 {
 	static ZgGame game;
@@ -215,7 +221,9 @@ int main(int argc, char **argv)
 	memset(&options, 0, sizeof(options));
 	options.stage = 1;
 	read_settings(&options.music, &options.sfx, &options.hints_shown);
+#ifdef VB_DEBUG
 	if (start_scene != 1) fprintf(stderr, "settings: starting in scene %d\n", start_scene);
+#endif
 	if (zg_game_start(&game, start_scene) != 0) return 2;
 	/* run from gamedata/: saves stay there, the port's translations are in
 	 * ../lang */
@@ -265,7 +273,12 @@ int main(int argc, char **argv)
 				fprintf(stderr, "settings: music %d%%, effects %d%%\n", options.music, options.sfx);
 				options.changed = 0;
 			}
+#ifdef VB_DEBUG
 			if (options.want_dump) { static int dumps; options.want_dump = 0; dump_state(&game, &screen, ++dumps); }
+			if (options.weapon_set) { game.global[11] = options.weapon; options.weapon_set = 0; }
+			if (!was_open && open) options.weapon = game.global[11] >= 0 && game.global[11] < OPT_WEAPONS ? game.global[11] : 0;
+#endif
+#ifdef VB_DEBUG
 			if (options.go_stage) {
 				Surface *scr = &screen;
 				gfx_fill(scr, 0, 0, scr->w, scr->h, 0);
@@ -278,6 +291,7 @@ int main(int argc, char **argv)
 				blocked = read_keys(scene, &game);
 				loaded = 1;
 			}
+#endif
 			if (open) {
 				options_draw(&options, &screen);
 				PHL_Present();
@@ -297,7 +311,9 @@ int main(int argc, char **argv)
 				const AudioEvent click = { AUDIO_SFX, exitmenu.sound, 0, game.scene.id };
 				sound_event(&click);
 			}
+#ifdef VB_DEBUG
 			key_history[key_steps++ % KEY_HISTORY] = for_game;
+#endif
 			const long loads = game.loads;
 			zg_game_step(&game, for_game, s == STEPS_PER_PICTURE - 1 ? &screen : NULL);
 			if (game.loads != loads) { loaded = 1; exitmenu_load(&exitmenu, &game); }    /* the same scene again, too */

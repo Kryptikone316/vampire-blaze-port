@@ -9,6 +9,7 @@
 typedef struct {
 	int open, row;
 	int music, sfx;         /* 0..100 */
+	int weapon, weapon_set; /* debug: the weapon (the game's g11: none, dagger, crossbow, chain, axe, gun) and that it was just chosen */
 	int stage;              /* the stage "Go to" offers: 1..8, 9 tutorial */
 	int changed;            /* settings to be saved */
 	int go_stage;           /* set when Go was chosen: the stage to start (0: none) */
@@ -18,7 +19,7 @@ typedef struct {
 	unsigned held;          /* keys seen last time, for edges */
 } Options;
 
-enum { OPT_STAGES = 9, HELP_PAGES = 3 };
+enum { OPT_STAGES = 9, HELP_PAGES = 3, OPT_WEAPONS = 6 };
 
 /* keys: the UP.. bits of engine.h plus OPT_OK (A, B or Start) and OPT_BACK (Select) */
 enum { OPT_OK = 0x100, OPT_BACK = 0x200 };
@@ -32,6 +33,6 @@ void options_banner(Surface *dst, const char *line1, const char *line2);
 
 /* the stage a menu number stands for: 1..8 stages, 9 the tutorial -> a scene to load, and the
  * globals the title would have set (like GAME START, or CONTINUE for a stage) */
-void options_start_stage(ZgGame *g, int stage);
+void options_start_stage(ZgGame *g, int stage);      /* debug builds only */
 
 #endif

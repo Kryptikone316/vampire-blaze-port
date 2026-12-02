@@ -1,13 +1,27 @@
 #include "options.h"
+#include "debug.h"
 
 #include <stdio.h>
 #include <string.h>
 
-enum { ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_STAGE, ROW_GO, ROW_DUMP, ROW_BACK, ROWS };
+enum { ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP, ROW_BACK };
+/* the rows in order; those for testing are only there in a debug build (debug.h) */
+static const int rows[] = {
+	ROW_HELP, ROW_MUSIC, ROW_SFX,
+#ifdef VB_DEBUG
+	ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP,
+#endif
+	ROW_BACK };
+#define ROWS ((int)(sizeof(rows) / sizeof(rows[0])))
+#ifdef VB_DEBUG
+static const char *const weapon_names[OPT_WEAPONS] = { "none", "dagger", "crossbow", "chain", "axe", "gun" };
+#endif
 
+#ifdef VB_DEBUG
 static const char *const stage_names[OPT_STAGES + 1] = {
 	"", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Stage 7", "Stage 8 (last)", "Tutorial"
 };
+#endif
 
 int options_step(Options *o, unsigned keys)
 {
@@ -27,17 +41,24 @@ int options_step(Options *o, unsigned keys)
 	if (pressed & K_UP) o->row = (o->row + ROWS - 1) % ROWS;
 	if (pressed & K_DOWN) o->row = (o->row + 1) % ROWS;
 	const int step = ((pressed & K_RIGHT) ? 1 : 0) - ((pressed & K_LEFT) ? 1 : 0);
+	const int row = rows[o->row];
 	if (step) {
-		if (o->row == ROW_MUSIC) { o->music += 10 * step; o->music = o->music < 0 ? 0 : o->music > 100 ? 100 : o->music; o->changed = 1; }
-		if (o->row == ROW_SFX) { o->sfx += 10 * step; o->sfx = o->sfx < 0 ? 0 : o->sfx > 100 ? 100 : o->sfx; o->changed = 1; }
-		if (o->row == ROW_STAGE) o->stage = (o->stage - 1 + step + OPT_STAGES) % OPT_STAGES + 1;
+		if (row == ROW_MUSIC) { o->music += 10 * step; o->music = o->music < 0 ? 0 : o->music > 100 ? 100 : o->music; o->changed = 1; }
+		if (row == ROW_SFX) { o->sfx += 10 * step; o->sfx = o->sfx < 0 ? 0 : o->sfx > 100 ? 100 : o->sfx; o->changed = 1; }
+#ifdef VB_DEBUG
+		if (row == ROW_STAGE) o->stage = (o->stage - 1 + step + OPT_STAGES) % OPT_STAGES + 1;
+		if (row == ROW_WEAPON) { o->weapon = (o->weapon + step + OPT_WEAPONS) % OPT_WEAPONS; o->weapon_set = 1; }
+#endif
 	}
 	if (pressed & OPT_OK) {
-		if (o->row == ROW_HELP) o->help = 1;
-		else if (o->row == ROW_GO) { o->go_stage = o->stage; o->open = 0; }
-		else if (o->row == ROW_DUMP) { o->want_dump = 1; }
-		else if (o->row == ROW_BACK) { o->open = 0; }
-		else if (o->row == ROW_STAGE) o->stage = o->stage % OPT_STAGES + 1;
+		if (row == ROW_HELP) o->help = 1;
+		else if (row == ROW_BACK) { o->open = 0; }
+#ifdef VB_DEBUG
+		else if (row == ROW_GO) { o->go_stage = o->stage; o->open = 0; }
+		else if (row == ROW_DUMP) { o->want_dump = 1; }
+		else if (row == ROW_STAGE) o->stage = o->stage % OPT_STAGES + 1;
+		else if (row == ROW_WEAPON) { o->weapon = (o->weapon + 1) % OPT_WEAPONS; o->weapon_set = 1; }
+#endif
 	}
 	return o->open;
 }
@@ -104,20 +125,23 @@ void options_banner(Surface *dst, const char *line1, const char *line2)
 void options_draw(const Options *o, Surface *dst)
 {
 	if (o->help) { draw_help(o, dst); return; }
-	const int w = 340, h = 260, x0 = (dst->w - w) / 2, y0 = (dst->h - h) / 2;
+	const int w = 340, h = 40 + 28 * ROWS + 34, x0 = (dst->w - w) / 2, y0 = (dst->h - h) / 2;
 	const uint16_t panel = gfx_rgb(16, 16, 32), edge = gfx_rgb(200, 200, 220), text = gfx_rgb(220, 220, 220), pick = gfx_rgb(255, 200, 60);
 	gfx_fill(dst, x0 - 2, y0 - 2, w + 4, h + 4, edge);
 	gfx_fill(dst, x0, y0, w, h, panel);
 	zg_text(dst, x0 + 16, y0 + 10, 16, pick, "OPTIONS");
 	char line[64];
 	for (int r = 0; r < ROWS; r++) {
-		switch (r) {
+		switch (rows[r]) {
 		case ROW_HELP:  snprintf(line, sizeof(line), "How to play  >"); break;
 		case ROW_MUSIC: snprintf(line, sizeof(line), "Music volume    < %3d%% >", o->music); break;
 		case ROW_SFX:   snprintf(line, sizeof(line), "Effects volume  < %3d%% >", o->sfx); break;
+#ifdef VB_DEBUG
+		case ROW_WEAPON: snprintf(line, sizeof(line), "Weapon  < %s >", weapon_names[o->weapon]); break;
 		case ROW_STAGE: snprintf(line, sizeof(line), "Stage  < %s >", stage_names[o->stage]); break;
 		case ROW_GO:    snprintf(line, sizeof(line), "Go to that stage now"); break;
 		case ROW_DUMP:  snprintf(line, sizeof(line), "Save a debug dump"); break;
+#endif
 		default:        snprintf(line, sizeof(line), "Back to the game"); break;
 		}
 		const int y = y0 + 44 + r * 28;
@@ -127,6 +151,7 @@ void options_draw(const Options *o, Surface *dst)
 	zg_text(dst, x0 + 16, y0 + h - 22, 10, text, "Select closes. Select+Start leaves the game.");
 }
 
+#ifdef VB_DEBUG
 /* What the title screen does for GAME START and CONTINUE (scripts in ST00/TITLE.EVD): lives, crystals
  * and health are set, the stage number goes to g26, and the scene is that stage's (3..10 = stages 1..8). */
 void options_start_stage(ZgGame *g, int stage)
@@ -145,3 +170,4 @@ void options_start_stage(ZgGame *g, int stage)
 	g->global[26] = stage;
 	zg_change_scene(g, stage + 2);
 }
+#endif

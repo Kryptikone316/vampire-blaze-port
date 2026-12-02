@@ -4,6 +4,11 @@ project(vampireblaze C CXX)
 # Same shape as the Hydra Castle Labyrinth port: SF3500=ON builds for the
 # handheld (no SDL); otherwise a PC build with no window.
 option(SF3500 "Build for the Datafrog SF3500 handheld" OFF)
+# A release leaves out the development aids (see src/debug.h): stage chooser, weapon row, debug dump.
+option(VB_RELEASE "Leave out the development aids" OFF)
+if(VB_RELEASE)
+	add_definitions(-DVB_RELEASE)
+endif()
 
 if(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE Release)

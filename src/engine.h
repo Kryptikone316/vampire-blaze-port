@@ -136,6 +136,9 @@ void  zg_show_frame(ZgGame *g, int obj, int frame);
 float zg_random_between(ZgGame *g, float lo, float hi);
 void  zg_draw_char(ZgGame *g, int obj, Surface *dst);
 
+/* patch.c: the port's changes to the game's scripts, made to the copy in memory */
+void zg_patch_scripts(ZgGame *g);
+
 /* level.c */
 int zg_level_apply(ZgGame *g);
 

@@ -1,6 +1,6 @@
 /* Small repairs to the game's pictures, made once when they are loaded. Only what the original gets
  * wrong or what a language needs; nothing is added to the game's files. */
-#include "zg.h"
+#include "engine.h"
 
 #include <string.h>
 
@@ -72,5 +72,23 @@ void zg_patch_image(const char *path, Surface *s)
 		fix_guard(s, 45, 1814, 41, 1872, 37);           /* grey */
 		fix_guard(s, 237, 1814, 233, 1872, 229);        /* orange */
 		fix_guard(s, 111, 2140, 9, 2140, 98);           /* yellow line: GUARD in its own cell */
+	}
+}
+
+/* The moment in which a weapon being taken can still be cancelled (jump + attack) lasts a second in the
+ * original, which nobody sees coming. The port gives one more second: the count in the four panel
+ * scripts goes from 60 to 120 steps, and a cancel carries on from 90 (not 30) so that what follows
+ * takes as long as it did. The scripts are the copy in memory; the game's files are not touched. */
+void zg_patch_scripts(ZgGame *g)
+{
+	static const int panel_scripts[] = { 254, 540, 551, 554 };
+	for (unsigned k = 0; k < sizeof(panel_scripts) / sizeof(panel_scripts[0]); k++) {
+		const int id = panel_scripts[k];
+		if (id >= g->scene.total || zg_geti(g, id, R_STATE) != ZG_DATA) continue;
+		int32_t *line = g->obj[id] + 1;
+		for (int i = 0; i < ZG_SCRIPT_LINES; i++, line += 5) {
+			if (line[0] == 16 && line[2] == 60) line[2] = 120;                                   /* cnt_goto b0 60 */
+			else if (line[0] == 6 && line[1] == 100 && line[2] == 0 && line[3] == 3000) line[3] = 9000;   /* let b0 30 */
+		}
 	}
 }
