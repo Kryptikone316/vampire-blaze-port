@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include "trig.h"
 
 #define GET(v)       zg_var_get(g, self, (v))
 #define SET(v, x)    zg_var_set(g, self, (v), (x))
@@ -132,6 +134,121 @@ int zg_vm_extra(ZgGame *g, int self, int op, const int32_t *arg)
 		zg_seti(g, self, R_RETVAL, gfile_write(g, n, &f));
 		return 1;
 	}
+	case 48: {      /* 256way: move in direction a (or var b) of 256 at speed c (or var d) */
+		const int dir = INDEX(b, a) & 255;
+		const float speed = VALUE(d, c);
+		zg_setf(g, self, R_XADD, (float)((double)zg_dir_x(256, dir) * speed * 0.0001));
+		zg_setf(g, self, R_YADD, (float)((double)zg_dir_y(256, dir) * speed * 0.0001));
+		zg_seti(g, self, R_MANGLE, dir);
+		zg_setf(g, self, R_MSPEED, speed);
+		return 1;
+	}
+	case 85: {      /* char_move_vec: step along cMAngle (256 ways) at cMSpeed */
+		const int dir = zg_geti(g, self, R_MANGLE) & 255;
+		const float speed = zg_getf(g, self, R_MSPEED);
+		zg_seti(g, self, R_MANGLE, dir);
+		zg_setf(g, self, R_XNPOS, (float)((double)zg_dir_x(256, dir) * speed * 0.0001) + zg_getf(g, self, R_XNPOS));
+		zg_setf(g, self, R_YNPOS, (float)((double)zg_dir_y(256, dir) * speed * 0.0001) + zg_getf(g, self, R_YNPOS));
+		return 1;
+	}
+	case 55: {      /* 256angle: variable c = the way to event a (or var b), 256 ways */
+		const int target = INDEX(b, a);
+		if (!event_ok(g, target)) return 1;
+		float dx, dy;
+		if (target == self) {
+			dx = zg_getf(g, self, R_XPOS) - zg_getf(g, self, R_XNPOS);
+			dy = zg_getf(g, self, R_YPOS) - zg_getf(g, self, R_YNPOS);
+		} else {
+			dx = (float)zg_geti(g, target, R_CENTX) + zg_getf(g, target, R_XNPOS)
+			     - ((float)zg_geti(g, self, R_CENTX) + zg_getf(g, self, R_XNPOS));
+			dy = (float)zg_geti(g, target, R_CENTY) + zg_getf(g, target, R_YNPOS)
+			     - ((float)zg_geti(g, self, R_CENTY) + zg_getf(g, self, R_YNPOS));
+		}
+		SET(c, (float)zg_direction((int)dx, (int)dy, 256));
+		return 1;
+	}
+	case 82: {      /* slp_active: put active characters of events a..b to sleep, at most c (0: all);
+	                 * d: they start again from their first step */
+		int n = 0;
+		for (int e = a; e <= b && event_ok(g, e); e++) {
+			if (zg_geti(g, e, R_STATE) != ZG_ACTIVE || zg_geti(g, e, R_KIND) != ZG_KIND_CHAR) continue;
+			zg_seti(g, e, R_STATE, ZG_SLEEP);
+			if (d) zg_seti(g, e, R_SCRCNT, 0);
+			if (++n == c) break;
+		}
+		return 1;
+	}
+	case 81: {      /* anim_no_loop: like anim_loop, but stays on the last frame (cRetVal 0 there) */
+		zg_seti(g, self, R_RETVAL, 0);
+		if (zg_geti(g, self, R_ANIMID) && zg_geti(g, self, R_STATE) != ZG_SLEEP) zg_animate_hold(g, self);
+		return 1;
+	}
+	case 94:        /* stop_sound: effect a (or var b), played in a loop */
+		zg_audio(g, AUDIO_STOP_SFX, INDEX(b, a), 0);
+		return 1;
+	case 95:        /* stop_music (the original's midi) */
+	case 124:       /* play_music: midi, not used here */
+		return 1;
+	case 121: {     /* let_sync: variable a, b = the parent's cXadd, cYadd; cRetVal: parent active */
+		const int p = self + zg_geti(g, self, R_PARENT);
+		if (event_ok(g, p)) {
+			SET(a, zg_getf(g, p, R_XADD));
+			SET(b, zg_getf(g, p, R_YADD));
+		}
+		zg_seti(g, self, R_RETVAL, event_ok(g, p) && zg_geti(g, p, R_STATE) == ZG_ACTIVE);
+		return 1;
+	}
+	case 180: {     /* act_sleep_chi: wake up to c sleeping characters of events a..b as children of this one */
+		int n = 0;
+		for (int e = a; e <= b && event_ok(g, e); e++) {
+			if (zg_geti(g, e, R_STATE) != ZG_SLEEP || zg_geti(g, e, R_KIND) != ZG_KIND_CHAR) continue;
+			zg_init_pos(g, e);
+			zg_seti(g, e, R_PARENT, self - e);
+			zg_seti(g, e, R_STATE, ZG_ACTIVE);
+			zg_seti(g, e, R_ACTEVT, self);
+			if (++n == c) break;
+		}
+		return 1;
+	}
+	case 186: {     /* get_array: variable a = element (var c, else d) of the array data event b;
+	                 * the array goes on in the next events after 256 elements */
+		zg_seti(g, self, R_RETVAL, 0);
+		const int idx = c ? (int)GET(c) : d;
+		if (idx < 0) return 1;
+		const int e = b + idx / 256;
+		if (!event_ok(g, e) || zg_geti(g, e, R_KIND) != 4) return 1;
+		SET(a, (float)g->obj[e][1 + (idx & 255)]);
+		zg_seti(g, self, R_RETVAL, 1);
+		return 1;
+	}
+	case 196: {     /* chg_mapcid: in the map of event a (0: this one), every chip var b becomes chip var c */
+		TileMap *m = zg_event_map(g, a ? a : self);
+		if (!m) return 1;
+		const int from = (int)GET(b), to = (int)GET(c);
+		for (long i = 0; i < (long)m->w * m->h; i++)
+			if (m->cells[i] == (uint8_t)from) ((uint8_t *)m->cells)[i] = (uint8_t)to;
+		return 1;
+	}
+	case 175: {     /* hit_rect: does this one's hit box (where it will be) touch the box a,b..c,d? */
+		const float x = zg_getf(g, self, R_XNPOS), y = zg_getf(g, self, R_YNPOS);
+		const int hit = !((float)zg_geti(g, self, 0x134) + x > (float)c || (float)zg_geti(g, self, 0x138) + y > (float)d
+		                  || (float)zg_geti(g, self, 0x13c) + x < (float)a || (float)zg_geti(g, self, 0x140) + y < (float)b);
+		zg_seti(g, self, R_RETVAL, hit);
+		return 1;
+	}
+	case 187: {     /* get_systime: variables a.. = year, month, day, hour, minute, second, millisecond, weekday */
+		time_t now = time(NULL);
+		struct tm t;
+		localtime_r(&now, &t);
+		const int v[8] = { t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec, 0, t.tm_wday };
+		for (int i = 0; i < 8; i++) SET(a + i, (float)v[i]);
+		return 1;
+	}
+	case 164:       /* get_keyinput: the key-config screen asks for any key; none is ever typed here */
+		zg_seti(g, self, R_RETVAL, 0);
+		return 1;
+	case 166:       /* j_btn_chg: the buttons are fixed on the handheld */
+		return 1;
 	}
 	return 0;
 }

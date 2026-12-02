@@ -8,7 +8,7 @@ Xvfb -displayfd 3 -screen 0 800x600x${DEPTH:-24} >/dev/null 2>&1 3>"$DFILE" &
 XP=$!
 for i in $(seq 50); do [ -s "$DFILE" ] && break; sleep 0.1; done
 D=$(cat "$DFILE"); rm -f "$DFILE"; [ -n "$D" ] || { echo "no virtual display"; exit 1; }
-export DISPLAY=:$D WINEPREFIX=$W/prefix WINEDEBUG=-all,+msgbox WINEDLLOVERRIDES="mscoree,mshtml=d"
+export DISPLAY=:$D WINEPREFIX=$W/prefix WINEDEBUG=${WVDEBUG:--all,+msgbox} WINEDLLOVERRIDES="mscoree,mshtml=d"
 cleanup() { wineserver -k 2>/dev/null; kill $XP 2>/dev/null; wait $XP 2>/dev/null; }
 trap cleanup EXIT; trap 'exit 130' INT TERM HUP
 cd "$W/game"

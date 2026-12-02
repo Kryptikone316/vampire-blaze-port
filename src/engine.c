@@ -179,6 +179,35 @@ int zg_animate(ZgGame *g, int obj)
 	return zg_geti(g, obj, R_RETVAL);
 }
 
+/* anim_no_loop (zg.exe 0x407430): as zg_animate, but after the last frame it stays there and
+ * cRetVal is 0 */
+int zg_animate_hold(ZgGame *g, int obj)
+{
+	zg_seti(g, obj, R_RETVAL, 1);
+	int count = zg_geti(g, obj, R_ANMCNT), anm = zg_geti(g, obj, R_NOWANM);
+	if (count != 0 && zg_geti(g, obj, R_LASTANM) == anm) {
+		zg_seti(g, obj, R_ANMCNT, count - 1);
+		return 1;
+	}
+	int data = zg_geti(g, obj, R_ANIMID);
+	if (data < 0 || data >= g->scene.total || anm < 0 || anm > 249) return 1;
+	int frame = zg_geti(g, obj, R_NOWFRM);
+	int before, last;
+	if (anm != 0) {
+		before = zg_geti(g, data, 0x010 + anm * 4);
+		last = zg_geti(g, data, 0x014 + anm * 4);
+		frame = frame <= before ? before + 1 : frame + 1;
+	} else {
+		before = -1;
+		last = zg_geti(g, data, 0x014);
+		frame = frame > -1 ? frame + 1 : 0;
+	}
+	if (frame > last + 1) { frame = before + 1; zg_seti(g, obj, R_RETVAL, 0); }
+	if (frame > last) { frame = last; zg_seti(g, obj, R_RETVAL, 0); }
+	zg_show_frame(g, obj, frame);
+	return zg_geti(g, obj, R_RETVAL);
+}
+
 void zg_show_frame(ZgGame *g, int obj, int frame)
 {
 	int anm = zg_geti(g, obj, R_NOWANM);
@@ -465,9 +494,12 @@ static void draw_map(ZgGame *g, int ev, Picture *p)
 	const int camx = (int)near_floor(zg_getf(g, ev, R_XNPOS));
 	const int camy = (int)near_floor(zg_getf(g, ev, R_YNPOS));
 	const int fn = zg_geti(g, ev, R_DRAWFN);
+	if (g->trace) fprintf(stderr, "map event %d: map b0=%d (%dx%d tile %d) fn %d at %d,%d blend %d\n", ev, zg_geti(g, ev, R_B),
+	                      m ? m->w : 0, m ? m->h : 0, m ? m->tile : 0, fn, camx, camy, zg_geti(g, ev, R_BLEND));
 	zg_seti(g, ev, R_XPOS, zg_geti(g, ev, R_XNPOS));
 	zg_seti(g, ev, R_YPOS, zg_geti(g, ev, R_YNPOS));
 	if (!p->dst || !m || fn == 6) return;
+	if (getenv("VB_ONLYMAP") && atoi(getenv("VB_ONLYMAP")) != zg_geti(g, ev, R_B)) return;
 	settle(p);
 	if (fn == 1) {
 		gfx_map_draw(p->dst, m, camx, camy, 1);

@@ -38,7 +38,7 @@ typedef struct {
 	uint16_t colour, shade;
 	uint16_t text[ZG_TEXT_MAX];     /* the scene's messages, as Unicode */
 } ZgMessage;
-enum { AUDIO_MUSIC, AUDIO_SFX, AUDIO_STOP_MUSIC, AUDIO_VOLUME };
+enum { AUDIO_MUSIC, AUDIO_SFX, AUDIO_STOP_MUSIC, AUDIO_VOLUME, AUDIO_STOP_SFX };
 
 #define ZG_SHUT_W 200
 #define ZG_SHUT_H 150
@@ -118,6 +118,7 @@ void  zg_var_set(ZgGame *g, int obj, int var, float v);
 void  zg_run_script(ZgGame *g, int obj, int script);
 void  zg_init_pos(ZgGame *g, int obj);
 int   zg_animate(ZgGame *g, int obj);
+int   zg_animate_hold(ZgGame *g, int obj);     /* anim_no_loop */
 void  zg_move_by_add(ZgGame *g, int obj);
 /* frame number, then source rectangle, of animation frame `frame` */
 void  zg_show_frame(ZgGame *g, int obj, int frame);

@@ -5,8 +5,11 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from evdump import load
 G=sys.argv[1]
 F=list(csv.reader(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','re','zge-ref','func.csv'),encoding='utf-8')))
-src=''.join(open(f).read() for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','*.c')))
-done=set(int(x) for x in re.findall(r'case (\d+):',src))
+base=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src')
+v=open(base+'/vm.c').read(); src=v[v.index('static void execute('):]+open(base+'/vmx.c').read()
+done=set()
+for m in re.finditer(r'^\s*((?:case \d+:\s*)+)',src,re.M):
+    done.update(int(x) for x in re.findall(r'case (\d+):',m[1]))
 ops=collections.Counter(); where={}; lines=0
 for f in sorted(glob.glob(G+'/*/*.EVD')):
     hdr,recs=load(f)
