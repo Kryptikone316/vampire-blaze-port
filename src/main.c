@@ -9,6 +9,7 @@
 #include "PHL.h"
 #include "data.h"
 #include "engine.h"
+#include "options.h"
 #include "sound.h"
 
 #define SCENE_TITLE 1
@@ -19,7 +20,7 @@
 /* Controls: the original's Shift (button 1) starts and pauses, Z (button 2) guards or dodges,
  * X (button 3) attacks and C (button 4) jumps. On the handheld: Start is button 1, X or Y button 2,
  * B button 3, A button 4. On the title screen A and B decide too. */
-static unsigned read_keys(int scene)
+static unsigned read_keys(int scene, const ZgGame *g)
 {
 	unsigned k = 0;
 	if (btnUp.held) k |= K_UP;
@@ -34,7 +35,10 @@ static unsigned read_keys(int scene)
 	if (btnX.held || btnY.held) k |= K_B2;
 	if (btnB.held) k |= K_B3;
 	if (btnA.held) k |= K_B4;
-	if (scene == SCENE_TITLE && (btnA.held || btnB.held)) k |= K_B1;
+	/* A and B also decide wherever the game is waiting for button 1: menus, prompts and its pause menu */
+	const int deciding = g->paused || g->steps - g->b1_polled <= 6;
+	if (deciding && (btnA.held || btnB.held)) k |= K_B1;
+	(void)scene;
 	return k;
 }
 
@@ -42,23 +46,32 @@ static unsigned read_keys(int scene)
  * the first run. */
 static int start_scene = 1;     /* system.ini "scene=": where to begin (for testing) */
 
-static int read_music(void)
+/* replaced whole, so it is never left half written */
+static void write_settings(int music, int sfx)
+{
+	FILE *f = fopen("system.ini.new", "w");
+	if (!f) return;
+	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n", music, sfx);
+	if (fclose(f) != 0 || rename("system.ini.new", "system.ini") != 0)
+		fprintf(stderr, "settings: could not write system.ini\n");
+}
+
+static void read_settings(int *music, int *sfx)
 {
 	char line[128];
-	int music = 100;
+	*music = *sfx = 100;
 	FILE *f = fopen("system.ini", "r");
-	if (f) {
-		while (fgets(line, sizeof(line), f))
-			if (!strncmp(line, "music=", 6)) music = atoi(line + 6);
-			else if (!strncmp(line, "scene=", 6) && atoi(line + 6) > 0) start_scene = atoi(line + 6);
-		fclose(f);
-		if (music < 0) music = 0;
-		if (music > 100) music = 100;
-	} else if ((f = fopen("system.ini", "w")) != NULL) {
-		fputs("# music volume, 0 to 100\r\nmusic=100\r\n", f);
-		fclose(f);
+	if (!f) { write_settings(*music, *sfx); return; }
+	while (fgets(line, sizeof(line), f)) {
+		if (!strncmp(line, "music=", 6)) *music = atoi(line + 6);
+		else if (!strncmp(line, "sfx=", 4)) *sfx = atoi(line + 4);
+		else if (!strncmp(line, "scene=", 6) && atoi(line + 6) > 0) start_scene = atoi(line + 6);
 	}
-	return music;
+	fclose(f);
+	if (*music < 0) *music = 0;
+	if (*music > 100) *music = 100;
+	if (*sfx < 0) *sfx = 0;
+	if (*sfx > 100) *sfx = 100;
 }
 
 /* What the log says every ten seconds, for judging speed on the handheld.
@@ -192,17 +205,21 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (PHL_Init() != 0) return 3;
-	const int music_level = read_music();
+	Options options;
+	memset(&options, 0, sizeof(options));
+	options.stage = 1;
+	read_settings(&options.music, &options.sfx);
 	if (start_scene != 1) fprintf(stderr, "settings: starting in scene %d\n", start_scene);
 	if (zg_game_start(&game, start_scene) != 0) return 2;
 	/* run from gamedata/: saves stay there, the port's translations are in
 	 * ../lang */
 	game.save_dir = ".";
-	fprintf(stderr, "settings: music %d%%\n", music_level);
+	fprintf(stderr, "settings: music %d%%, effects %d%%\n", options.music, options.sfx);
 
 	int sound = sound_open() == 0;
 	if (sound) {
-		sound_set_music_level(music_level);
+		sound_set_music_level(options.music);
+		sound_set_sfx_level(options.sfx);
 		if (PHL_AudioStart(sound_mix) != 0) sound = 0;
 	}
 	if (!sound) fprintf(stderr, "sound: none\n");
@@ -225,10 +242,48 @@ int main(int argc, char **argv)
 		if (!PHL_MainLoop()) break;
 		int loaded = 0;
 
+		/* Select opens our Options; the game stands still while they are up */
+		{
+			unsigned ok = 0;
+			if (btnUp.held) ok |= K_UP;
+			if (btnDown.held) ok |= K_DOWN;
+			if (btnLeft.held) ok |= K_LEFT;
+			if (btnRight.held) ok |= K_RIGHT;
+			if (btnA.held || btnB.held || btnStart.held) ok |= OPT_OK;
+			if (btnSelect.held) ok |= OPT_BACK;
+			const int was_open = options.open;
+			const int open = options_step(&options, ok);
+			if (options.changed && sound) { sound_set_music_level(options.music); sound_set_sfx_level(options.sfx); }
+			if (was_open && !open && options.changed) {
+				write_settings(options.music, options.sfx);
+				fprintf(stderr, "settings: music %d%%, effects %d%%\n", options.music, options.sfx);
+				options.changed = 0;
+			}
+			if (options.want_dump) { static int dumps; options.want_dump = 0; dump_state(&game, &screen, ++dumps); }
+			if (options.go_stage) {
+				Surface *scr = &screen;
+				gfx_fill(scr, 0, 0, scr->w, scr->h, 0);
+				zg_text(scr, 150, 180, 30, gfx_rgb(255, 255, 255), "Loading...");
+				PHL_Present();
+				fprintf(stderr, "options: going to stage %d\n", options.go_stage);
+				options_start_stage(&game, options.go_stage);
+				scene = game.scene.id;
+				options.go_stage = 0;
+				blocked = read_keys(scene, &game);
+				loaded = 1;
+			}
+			if (open) {
+				options_draw(&options, &screen);
+				PHL_Present();
+				next = slot_end;
+				if (PHL_Now() - next > 2 * period) next = PHL_Now();
+				continue;
+			}
+		}
 		for (int s = 0; s < STEPS_PER_PICTURE && !game.quit; s++) {
 			/* a key held while the scene changed counts again only
 			 * after it has been let go, so one press never acts twice */
-			unsigned k = read_keys(game.scene.id);
+			unsigned k = read_keys(game.scene.id, &game);
 			blocked &= k;
 			const unsigned for_game = k & ~blocked;
 			key_history[key_steps++ % KEY_HISTORY] = for_game;
@@ -239,14 +294,12 @@ int main(int argc, char **argv)
 				for (int i = 0; i < game.naudio; i++) sound_event(&game.audio[i]);
 			if (game.scene.id != scene) {
 				scene = game.scene.id;
-				blocked = read_keys(scene);
+				blocked = read_keys(scene, &game);
 			}
 			if (s == 0) half = PHL_Now();
 		}
 		if (game.quit) break;
 
-		static int dumps;
-		if (btnSelect.pressed && !btnStart.held && dumps < 9) dump_state(&game, &screen, ++dumps);
 		const int64_t t1 = PHL_Now(), cpu1 = PHL_ThreadCpu();
 		PHL_Present();
 		const int64_t t2 = PHL_Now();

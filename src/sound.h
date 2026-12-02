@@ -15,6 +15,7 @@ void sound_close(void);
 /* What a script asked for (from the thread that runs the game). */
 void sound_event(const AudioEvent *e);
 void sound_set_music_level(int percent);        /* the player's setting */
+void sound_set_sfx_level(int percent);          /* and for the effects */
 
 /* The next `frames` of stereo sound (from the audio thread). Both channels get
  * the same signal: the handheld's speakers play only the right one. */

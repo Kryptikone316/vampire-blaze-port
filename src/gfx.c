@@ -181,7 +181,7 @@ void gfx_map_draw(Surface *dst, const TileMap *m, int camx, int camy, int direct
 			const int n = cell(m, tx, ty);
 			Tile whole_tile;
 			const Tile *t = &m->tiles[n];
-			if (direct) {           /* every pixel, black too */
+			if (direct && n != 0) {         /* every pixel, black too (chip 0 is never drawn) */
 				memset(&whole_tile, 0, sizeof(whole_tile));
 				whole_tile.kind = TILE_OPAQUE;
 				t = &whole_tile;

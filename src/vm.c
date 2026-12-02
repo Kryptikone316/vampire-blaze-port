@@ -6,6 +6,10 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+
+/* the script of the object that pauses the game (all_stop / all_run on everything else) */
+#define PAUSE_SCRIPT 463
 
 /* ------------------------------------------------------------ variables */
 
@@ -76,7 +80,11 @@ float zg_var_get(ZgGame *g, int obj, int var)
 	case 99: return 1.0f;                                           /* s3DFlg: the 3D drawing methods work */
 	}
 	unsigned bit = key_bit(var);
-	if (bit) return (g->keys & bit) ? 1.0f : 0.0f;
+	if (bit) {
+		/* who asks for Start/Space (button 1) other than the pause switch: a menu or a "press a button" prompt */
+		if (bit == K_B1 && zg_geti(g, obj, R_SCRIPTID) != PAUSE_SCRIPT) g->b1_polled = g->steps;
+		return (g->keys & bit) ? 1.0f : 0.0f;
+	}
 	return 0.0f;        /* mouse, frame-skip and load flags: not used here */
 }
 
@@ -542,6 +550,7 @@ static void execute(ZgGame *g, int self, int op, const int32_t *arg)
 	}
 	case 78: case 79: {     /* all_stop / all_run: event a (or var b), 0: all but this one */
 		int only = INDEX(b, a);
+		if (!only && zg_geti(g, self, R_SCRIPTID) == PAUSE_SCRIPT) g->paused = op == 78;
 		if (only) {
 			stop_or_run(g, only, op == 78);
 			break;

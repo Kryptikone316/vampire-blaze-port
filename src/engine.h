@@ -71,6 +71,8 @@ typedef struct {
 	unsigned char shut[ZG_SHUT_W * ZG_SHUT_H];
 	ZgMessage msg;
 	int quit;
+	int paused;                     /* the game is paused (its own pause menu is up) */
+	long b1_polled;                 /* the step a menu or prompt last looked at button 1 / Space */
 	int maxdraw, drawn;             /* tools: stop drawing after this many things */
 	int prof;                       /* tools: time the drawing methods */
 	int64_t prof_obj[4096];

@@ -60,7 +60,7 @@ static int nsamples;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static Music *incoming;         /* under the lock: the next music (NULL: silence) */
 static int has_incoming;
-static int script_level = FULL_LEVEL, user_level = 100;
+static int script_level = FULL_LEVEL, user_level = 100, sfx_level = 100;
 static int stat_voices;
 static long stat_clipped;
 static Music *music;            /* the audio thread's own */
@@ -295,6 +295,13 @@ void sound_event(const AudioEvent *e)
 	}
 }
 
+void sound_set_sfx_level(int percent)
+{
+	pthread_mutex_lock(&lock);
+	sfx_level = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+	pthread_mutex_unlock(&lock);
+}
+
 void sound_set_music_level(int percent)
 {
 	pthread_mutex_lock(&lock);
@@ -360,7 +367,8 @@ static void mix_block(int16_t *stereo, int frames)
 		for (int i = 0; i < frames && s->playing; ) {
 			int n = s->len - s->pos;
 			if (n > frames - i) n = frames - i;
-			for (int j = 0; j < n; j++) sum[i + j] += s->pcm[s->pos + j];
+			if (sfx_level >= 100) for (int j = 0; j < n; j++) sum[i + j] += s->pcm[s->pos + j];
+			else for (int j = 0; j < n; j++) sum[i + j] += (s->pcm[s->pos + j] * sfx_level) / 100;
 			i += n;
 			s->pos += n;
 			if (s->pos >= s->len) {
