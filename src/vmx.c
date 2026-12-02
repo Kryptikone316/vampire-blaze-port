@@ -218,7 +218,7 @@ int zg_vm_extra(ZgGame *g, int self, int op, const int32_t *arg)
 		if (idx < 0) return 1;
 		const int e = b + idx / 256;
 		if (!event_ok(g, e) || zg_geti(g, e, R_KIND) != 4) return 1;
-		SET(a, (float)g->obj[e][1 + (idx & 255)]);
+		SET(a, zg_getf(g, e, 4 + (idx & 255) * 4));      /* the elements are floats */
 		zg_seti(g, self, R_RETVAL, 1);
 		return 1;
 	}
