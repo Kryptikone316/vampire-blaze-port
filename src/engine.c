@@ -1,6 +1,7 @@
 /* The frame loop, event actions, animation and character drawing, in the order
  * zg.exe 1.6.3 does them. */
 #include "engine.h"
+#include <math.h>
 #include "trig.h"
 
 #include <stdio.h>
@@ -302,10 +303,46 @@ void zg_draw_char(ZgGame *g, int obj, Surface *dst)
 	int sx = zg_geti(g, obj, R_DRAWX1), sy = zg_geti(g, obj, R_DRAWY1);
 	int w = zg_geti(g, obj, R_DRAWX2) - sx, h = zg_geti(g, obj, R_DRAWY2) - sy;
 	if (w <= 0 || h <= 0) return;
+	if (g->trace) fprintf(stderr, "draw %d (image %dx%d): fn %d bmp %d at %d,%d src %d,%d %dx%d blend %d zoom %g angle %d\n", obj, img->w, img->h, fn, bmp, x, y, sx, sy, w, h,
+	                      zg_geti(g, obj, R_BLEND), zg_getf(g, obj, R_ZOOM), zg_geti(g, obj, R_ANGLE));
 	switch (fn) {
-	case ZG_DRAW_HALF_A:
+	case ZG_DRAW_HALF_A: case ZG_DRAW_HALF_B:
+		if (getenv("VB_NOHALF")) break;
 		blit_half(dst, x, y, img, sx, sy, w, h);
 		break;
+	case ZG_DRAW_DIRECT:
+		gfx_blit(dst, x, y, img, sx, sy, w, h, 0);
+		break;
+	case ZG_DRAW_SPBLEND: case ZG_DRAW_SPADD:
+		gfx_mix(dst, x, y, img, sx, sy, w, h, zg_geti(g, obj, R_BLEND), fn == ZG_DRAW_SPADD);
+		break;
+	case ZG_DRAW_SPBLEND_STRETCH: case ZG_DRAW_SPADD_STRETCH: {
+		/* stretched to dSXsiz x dSYsiz about where the unstretched picture would be */
+		int dw = zg_geti(g, obj, R_SXSIZ), dh = zg_geti(g, obj, R_SYSIZ);
+		const int cw = zg_geti(g, obj, R_WIDTH), ch = zg_geti(g, obj, R_HEIGHT);
+		if (dw <= 0 || dh <= 0) { dw = cw; dh = ch; }
+		gfx_quad(dst, img, sx, sy, w, h, (float)x + (float)cw * 0.5f, (float)y + (float)ch * 0.5f,
+		         dw, dh, 0, zg_geti(g, obj, R_BLEND), fn == ZG_DRAW_SPADD_STRETCH);
+		break;
+	}
+	case ZG_DRAW_3D_NORMAL: case ZG_DRAW_3D_ADD: {
+		/* zg.exe 0x40c4c0: at 100% the picture is drawn where it is; otherwise it is
+		 * zoomed (percent) about the point cCentX/Y inside it. Then turned by dAngle. */
+		const float zoom = zg_getf(g, obj, R_ZOOM);
+		const int cw = zg_geti(g, obj, R_WIDTH), ch = zg_geti(g, obj, R_HEIGHT);
+		int dw = cw, dh = ch;
+		float left = (float)x, top = (float)y;
+		if (zoom != 100.0f) {
+			dw = (int)floorf((float)cw * zoom * 0.01f + 0.5f);
+			dh = (int)floorf((float)ch * zoom * 0.01f + 0.5f);
+			left = (float)x - (float)(dw / 2) + (float)zg_geti(g, obj, R_CENTX);
+			top = (float)y - (float)(dh / 2) + (float)zg_geti(g, obj, R_CENTY);
+		}
+		const float cx = left + (float)dw * 0.5f, cy = top + (float)dh * 0.5f;
+		gfx_quad(dst, img, sx, sy, w, h, cx, cy, dw, dh, zg_geti(g, obj, R_ANGLE) & 255,
+		         zg_geti(g, obj, R_BLEND), fn == ZG_DRAW_3D_ADD);
+		break;
+	}
 	case ZG_DRAW_RANDOM: {      /* each line shifted sideways by up to dGapSz */
 		int gap = zg_geti(g, obj, R_GAPSZ);
 		for (int r = 0; r < h; r++) {

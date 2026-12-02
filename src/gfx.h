@@ -39,6 +39,16 @@ void gfx_mirror(Surface *s, int x, int y, int w, int h);
 /* The whole picture toward white (level 1..31) or black (-1..-31). */
 void gfx_fade(Surface *dst, int level);
 void gfx_blit(Surface *dst, int dx, int dy, const Surface *src, int sx, int sy, int w, int h, int keyed);
+/* Drawing with mixing (Vampire Blaze's "3D" methods): the rectangle sx,sy,sw,sh of `src` is
+ * stretched to dw x dh, turned by angle (256 = a full turn, clockwise) about its centre, which
+ * is put at cx,cy; then mixed into dst with weight alpha (0..100 percent): "normal" blends it
+ * over what is there, "additive" adds it (stopping at full). Pixels equal to GFX_KEY are
+ * ordinary black here, which changes nothing when adding. rgb* scale the colours (0..100). */
+void gfx_quad(Surface *dst, const Surface *src, int sx, int sy, int sw, int sh,
+              float cx, float cy, int dw, int dh, int angle, int alpha, int additive);
+/* The same without stretching or turning: top left at dx,dy. */
+void gfx_mix(Surface *dst, int dx, int dy, const Surface *src, int sx, int sy, int w, int h,
+             int alpha, int additive);
 void gfx_text(Surface *dst, int x, int y, int scale, uint16_t colour, const char *text);
 
 /* 0 on success: the map must use 32-pixel tiles taken 16 to a row from `art`. */

@@ -71,6 +71,7 @@ typedef struct {
 	unsigned char shut[ZG_SHUT_W * ZG_SHUT_H];
 	ZgMessage msg;
 	int quit;
+	int trace;                      /* tools: say what is drawn */
 	long loads;                     /* scenes loaded, saves included */
 	long steps;                     /* 1/60 s since start */
 	uint32_t rng;

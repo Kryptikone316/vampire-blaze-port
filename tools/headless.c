@@ -85,6 +85,7 @@ int main(int argc, char **argv)
 				menu.changed = 0;
 			}
 		}
+		g.trace = getenv("VB_TRACE") && atol(getenv("VB_TRACE")) == s;
 		if (!frozen) zg_game_step(&g, for_game, want ? &screen : NULL);
 		else g.naudio = 0;
 		if (getenv("COD_MENU") && want) menu_draw(&menu, &g, &screen);

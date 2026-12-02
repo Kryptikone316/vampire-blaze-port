@@ -242,6 +242,8 @@ static void set_state(ZgGame *g, int self, int target, int state, int reset)
 	}
 }
 
+int zg_vm_extra(ZgGame *g, int self, int op, const int32_t *arg);
+
 static void execute(ZgGame *g, int self, int op, const int32_t *arg)
 {
 	const int a = arg[0], b = arg[1], c = arg[2], d = arg[3];
@@ -587,6 +589,7 @@ static void execute(ZgGame *g, int self, int op, const int32_t *arg)
 		}
 		break;
 	default:        /* not written yet: say so once, carry on */
+		if (zg_vm_extra(g, self, op, arg)) break;
 		if (op > 0 && op < 256 && !g->seen_unknown[op]) {
 			g->seen_unknown[op] = 1;
 			fprintf(stderr, "script: command %d not implemented yet (scene %d, object %d: %d %d %d %d)\n",
