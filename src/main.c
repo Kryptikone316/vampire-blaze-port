@@ -14,6 +14,7 @@
 #define SCENE_TITLE 1
 #define PICTURE_RATE 30
 #define STEPS_PER_PICTURE 2
+#define START_DELAY 0          /* steps Start is held before it counts (0: at once; never while Select is down) */
 
 /* Controls: the original's Shift (button 1) starts and pauses, Z (button 2) guards or dodges,
  * X (button 3) attacks and C (button 4) jumps. On the handheld: Start is button 1, X or Y button 2,
@@ -25,7 +26,11 @@ static unsigned read_keys(int scene)
 	if (btnDown.held) k |= K_DOWN;
 	if (btnLeft.held) k |= K_LEFT;
 	if (btnRight.held) k |= K_RIGHT;
-	if (btnStart.held) k |= K_B1;
+	/* Start is also half of the Select+Start way out. It only counts once it has been held a
+	 * moment (and never with Select down), so that leaving does not first pause the game. */
+	static int start_pictures;
+	start_pictures = btnStart.held && !btnSelect.held ? start_pictures + 1 : 0;
+	if (start_pictures > START_DELAY) k |= K_B1;
 	if (btnX.held || btnY.held) k |= K_B2;
 	if (btnB.held) k |= K_B3;
 	if (btnA.held) k |= K_B4;
@@ -114,6 +119,49 @@ static void perf_report(Perf *p, int scene, int64_t now)
 	perf_reset(p, now);
 }
 
+/* Select on its own (a diagnostic for the tester): writes the game's state to the log and the picture to
+ * dumpN.ppm, to find out what the game is waiting for when it seems stuck. */
+static void dump_state(const ZgGame *g, const Surface *screen, int n)
+{
+	const int hero = 720;
+	fprintf(stderr, "dump %d: scene %d, step %ld\n", n, g->scene.id, g->steps);
+	if (hero < g->scene.total) {
+		const int32_t *h = g->obj[hero];
+		fprintf(stderr, "dump hero: state %d pos %g,%g add %g,%g anim %d script %d hit %d,%d,%d,%d hitevt %d\n", h[R_STATE / 4],
+		        zg_getf(g, hero, R_XNPOS), zg_getf(g, hero, R_YNPOS), zg_getf(g, hero, R_XADD), zg_getf(g, hero, R_YADD),
+		        h[R_NOWANM / 4], h[R_SCRIPTID / 4], h[0x134 / 4], h[0x138 / 4], h[0x13c / 4], h[0x140 / 4], h[R_HITEVT / 4]);
+		fprintf(stderr, "dump b:");
+		for (int i = 0; i < 64; i++) if (h[R_B / 4 + i]) fprintf(stderr, " b%d=%d", i, h[R_B / 4 + i]);
+		fprintf(stderr, "\ndump f:");
+		for (int i = 0; i < 12; i++) fprintf(stderr, " f%d=%g", i, zg_getf(g, hero, R_F + 4 * i));
+		fprintf(stderr, "\ndump i:");
+		for (int i = 0; i < 64; i++) if (h[R_I / 4 + i]) fprintf(stderr, " i%d=%d", i, h[R_I / 4 + i]);
+		fprintf(stderr, "\n");
+		const float hx = zg_getf(g, hero, R_XNPOS), hy = zg_getf(g, hero, R_YNPOS);
+		for (int e = g->scene.charstart; e < g->scene.total; e++) {
+			if (e == hero || g->obj[e][R_STATE / 4] != ZG_ACTIVE || g->obj[e][R_KIND / 4] != ZG_KIND_CHAR) continue;
+			const float dx = zg_getf(g, e, R_XNPOS) - hx, dy = zg_getf(g, e, R_YNPOS) - hy;
+			if (dx > -160 && dx < 160 && dy > -160 && dy < 160)
+				fprintf(stderr, "dump near %d: pos %g,%g script %d anim %d hit %d,%d,%d,%d\n", e, zg_getf(g, e, R_XNPOS), zg_getf(g, e, R_YNPOS),
+				        g->obj[e][R_SCRIPTID / 4], g->obj[e][R_NOWANM / 4], g->obj[e][0x134 / 4], g->obj[e][0x138 / 4], g->obj[e][0x13c / 4], g->obj[e][0x140 / 4]);
+		}
+	}
+	fprintf(stderr, "dump g:");
+	for (int i = 0; i < 100; i++) if (g->global[i]) fprintf(stderr, " g%d=%d", i, g->global[i]);
+	fprintf(stderr, "\n");
+	char name[64];
+	snprintf(name, sizeof(name), "dump%d.ppm", n);
+	FILE *f = fopen(name, "wb");
+	if (f) {
+		fprintf(f, "P6\n%d %d\n255\n", screen->w, screen->h);
+		for (long i = 0; i < (long)screen->w * screen->h; i++) {
+			const unsigned v = screen->px[i];
+			fputc((v >> 11) << 3, f); fputc(((v >> 5) & 63) << 2, f); fputc((v & 31) << 3, f);
+		}
+		fclose(f);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	static ZgGame game;
@@ -180,6 +228,8 @@ int main(int argc, char **argv)
 		}
 		if (game.quit) break;
 
+		static int dumps;
+		if (btnSelect.pressed && !btnStart.held && dumps < 9) dump_state(&game, &screen, ++dumps);
 		const int64_t t1 = PHL_Now(), cpu1 = PHL_ThreadCpu();
 		PHL_Present();
 		const int64_t t2 = PHL_Now();
@@ -218,16 +268,17 @@ int main(int argc, char **argv)
 	}
 
 	perf_report(&perf, scene, PHL_Now());  /* the last, shorter stretch */
+	const int64_t left_at = PHL_Now();
 	fprintf(stderr, "leaving after %ld pictures%s\n", total, game.quit ? " (Quit chosen)" : "");
 	/* said step by step, so a hang on the way out shows where it was */
-	fprintf(stderr, "leaving: stopping the sound\n");
+	fprintf(stderr, "leaving: stopping the sound (%ld ms since leaving began)\n", (long)((PHL_Now() - left_at) / 1000000));
 	PHL_AudioStop();
 	sound_close();
-	fprintf(stderr, "leaving: finishing saves, freeing the game\n");
+	fprintf(stderr, "leaving: finishing saves, freeing the game (%ld ms since leaving began)\n", (long)((PHL_Now() - left_at) / 1000000));
 	zg_game_stop(&game);
-	fprintf(stderr, "leaving: closing the display\n");
+	fprintf(stderr, "leaving: closing the display (%ld ms since leaving began)\n", (long)((PHL_Now() - left_at) / 1000000));
 	PHL_Deinit();
 	data_close();
-	fprintf(stderr, "leaving: done\n");
+	fprintf(stderr, "leaving: done (%ld ms since leaving began)\n", (long)((PHL_Now() - left_at) / 1000000));
 	return 0;
 }
