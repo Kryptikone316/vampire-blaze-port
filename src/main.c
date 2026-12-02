@@ -121,6 +121,11 @@ static void perf_report(Perf *p, int scene, int64_t now)
 
 /* Select on its own (a diagnostic for the tester): writes the game's state to the log and the picture to
  * dumpN.ppm, to find out what the game is waiting for when it seems stuck. */
+/* the keys the game was given, one entry per step, newest last (shown by the dump) */
+#define KEY_HISTORY 512
+static unsigned key_history[KEY_HISTORY];
+static long key_steps;
+
 static void dump_state(const ZgGame *g, const Surface *screen, int n)
 {
 	const int hero = 720;
@@ -145,6 +150,17 @@ static void dump_state(const ZgGame *g, const Surface *screen, int n)
 				fprintf(stderr, "dump near %d: pos %g,%g script %d anim %d hit %d,%d,%d,%d\n", e, zg_getf(g, e, R_XNPOS), zg_getf(g, e, R_YNPOS),
 				        g->obj[e][R_SCRIPTID / 4], g->obj[e][R_NOWANM / 4], g->obj[e][0x134 / 4], g->obj[e][0x138 / 4], g->obj[e][0x13c / 4], g->obj[e][0x140 / 4]);
 		}
+	}
+	fprintf(stderr, "dump keys (steps ago : keys, up=1 right=2 down=4 left=8 start=16 guard=32 attack=64 jump=128):");
+	{
+		const long have = key_steps < KEY_HISTORY ? key_steps : KEY_HISTORY;
+		unsigned last = ~0u;
+		for (long k = have - 1; k >= 0; k--) {
+			const unsigned v = key_history[(key_steps - 1 - k) % KEY_HISTORY];
+			if (v != last) fprintf(stderr, " %ld:%x", k, v);
+			last = v;
+		}
+		fprintf(stderr, "\n");
 	}
 	fprintf(stderr, "dump g:");
 	for (int i = 0; i < 100; i++) if (g->global[i]) fprintf(stderr, " g%d=%d", i, g->global[i]);
@@ -215,6 +231,7 @@ int main(int argc, char **argv)
 			unsigned k = read_keys(game.scene.id);
 			blocked &= k;
 			const unsigned for_game = k & ~blocked;
+			key_history[key_steps++ % KEY_HISTORY] = for_game;
 			const long loads = game.loads;
 			zg_game_step(&game, for_game, s == STEPS_PER_PICTURE - 1 ? &screen : NULL);
 			if (game.loads != loads) loaded = 1;    /* the same scene again, too */
