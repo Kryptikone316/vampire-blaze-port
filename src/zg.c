@@ -71,6 +71,8 @@ int zg_scene_load(ZgScene *s, int scene_id)
 {
 	long n;
 	uint8_t *scn = data_load("scene.scn", &n);
+	char map_path[ZG_MAX_MAPS][129];
+	int pending = 0;
 	memset(s, 0, sizeof(*s));
 	s->id = scene_id;
 	if (!scn) return -1;
@@ -105,20 +107,8 @@ int zg_scene_load(ZgScene *s, int scene_id)
 			}
 			s->text_name[k] = 0;
 		} else if (kind == RES_MAP) {
-			long len;
-			uint8_t *file = data_load(path, &len);
-			if (!file) goto fail;
-			/* the fourth header word is the image (in scene order) with the tiles */
-			int art = len >= 32 ? zg_int(file, 12) : -1;
-			TileMap *m = malloc(sizeof(*m));
-			if (s->nmaps >= ZG_MAX_MAPS || !m || art < 0 || art >= s->nimages
-			    || gfx_map_init(m, file, len, &s->image[art])) {
-				free(m);
-				free(file);
-				goto fail;
-			}
-			s->mapfile[s->nmaps] = file;
-			s->map[s->nmaps++] = m;
+			if (s->nmaps + pending >= ZG_MAX_MAPS) goto fail;
+			memcpy(map_path[pending++], path, 129);
 		} else if (kind == RES_EVENTS && !s->file) {
 			long len, outlen;
 			uint8_t *evd = data_load(path, &len);
@@ -135,6 +125,22 @@ int zg_scene_load(ZgScene *s, int scene_id)
 			if (s->total <= 0 || 24 + (long)s->total * ZG_RECORD > outlen) goto fail;
 			if (import_events(s)) goto fail;
 		}
+	}
+	/* the maps, once every picture is there (they name theirs by number) */
+	for (int i = 0; i < pending; i++) {
+		long len;
+		uint8_t *file = data_load(map_path[i], &len);
+		if (!file) { fprintf(stderr, "scene %d: %s not found\n", scene_id, map_path[i]); goto fail; }
+		int art = len >= 32 ? zg_int(file, 12) : -1;
+		TileMap *m = malloc(sizeof(*m));
+		if (!m || art < 0 || art >= s->nimages || gfx_map_init(m, file, len, &s->image[art])) {
+			fprintf(stderr, "scene %d: map %s cannot be used (picture %d)\n", scene_id, map_path[i], art);
+			free(m);
+			free(file);
+			goto fail;
+		}
+		s->mapfile[s->nmaps] = file;
+		s->map[s->nmaps++] = m;
 	}
 	free(scn);
 	return s->file ? 0 : -1;

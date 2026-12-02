@@ -106,28 +106,29 @@ int gfx_map_init(TileMap *m, const uint8_t *file, long size, const Surface *art)
 	m->w = (int)le32(file);
 	m->h = (int)le32(file + 4);
 	m->tile = (int)le32(file + 8);
-	if (m->tile != 32 || m->w <= 0 || m->h <= 0 || 32 + (long)m->w * m->h > size) return -1;
-	if (art->w < 512 || art->h < 512) return -1;
+	m->perrow = (int)le32(file + 16);
+	if ((m->tile != 32 && m->tile != 64) || m->w <= 0 || m->h <= 0 || 32 + (long)m->w * m->h > size) return -1;
+	if (m->perrow <= 0 || m->perrow * m->tile > art->w) return -1;
+	m->art = art;
 	m->cells = file + 32;
+	const int T = m->tile;
 	for (int n = 0; n < 256; n++) {
 		Tile *t = &m->tiles[n];
+		memset(t, 0, sizeof(*t));
+		const int tx = (n % m->perrow) * T, ty = (n / m->perrow) * T;
+		if (ty + T > art->h) continue;          /* beyond the picture: empty */
 		int solid = 0;
-		for (int r = 0; r < 32; r++) {
-			const uint16_t *s = art->px + (size_t)((n / 16) * 32 + r) * art->w + (n % 16) * 32;
-			int runs = 0;
-			t->row[r] = s;
-			for (int c = 0; c < 32; ) {
-				if (s[c] == GFX_KEY) { c++; continue; }
-				int start = c;
-				while (c < 32 && s[c] != GFX_KEY) c++;
-				t->run[r][runs][0] = (uint8_t)start;
-				t->run[r][runs][1] = (uint8_t)(c - start);
-				runs++;
-				solid += c - start;
-			}
-			t->nruns[r] = (uint8_t)runs;
+		for (int r = 0; r < T; r++) {
+			const uint16_t *s = art->px + (size_t)(ty + r) * art->w + tx;
+			int first = T, last = 0, count = 0;
+			for (int c = 0; c < T; c++)
+				if (s[c] != GFX_KEY) { if (first == T) first = c; last = c + 1; count++; }
+			t->first[r] = (uint8_t)first;
+			t->last[r] = (uint8_t)last;
+			if (count && count == last - first) t->whole |= (uint64_t)1 << r;
+			solid += count;
 		}
-		t->kind = solid == 0 ? TILE_EMPTY : solid == 32 * 32 ? TILE_OPAQUE : TILE_MIXED;
+		t->kind = solid == 0 ? TILE_EMPTY : solid == T * T ? TILE_OPAQUE : TILE_MIXED;
 	}
 	/* Tile 0 is the transparent chip by definition (ZGE manual, chapter 6). */
 	m->tiles[0].kind = TILE_EMPTY;
@@ -140,94 +141,43 @@ static inline int cell(const TileMap *m, int tx, int ty)
 	return m->cells[(size_t)ty * m->w + tx];
 }
 
-void gfx_scene_simple(Surface *dst, const Surface *back, const TileMap *m, int camx, int camy)
+/* Draw the map's tiles over what is there; camx, camy is the map position at the top left.
+ * `mode`: 0 keyed (black shows through), 1 direct (everything copied). */
+void gfx_map_draw(Surface *dst, const TileMap *m, int camx, int camy, int direct)
 {
-	gfx_blit(dst, 0, 0, back, 0, 0, back->w, back->h, 0);
-	for (int ty = camy >> 5; ty * 32 < camy + dst->h; ty++)
-		for (int tx = camx >> 5; tx * 32 < camx + dst->w; tx++) {
-			int n = cell(m, tx, ty);
-			if (m->tiles[n].kind == TILE_EMPTY) continue;
-			Surface tile = { 32, 32, (uint16_t *)0 };
-			int dx = tx * 32 - camx, dy = ty * 32 - camy;
-			for (int r = 0; r < 32; r++) {
-				if (dy + r < 0 || dy + r >= dst->h) continue;
-				tile.h = 1;
-				tile.px = (uint16_t *)m->tiles[n].row[r];
-				gfx_blit(dst, dx, dy + r, &tile, 0, 0, 32, 1, 1);
+	const int T = m->tile;
+	int ty0 = camy >= 0 ? camy / T : -((-camy + T - 1) / T), tx0 = camx >= 0 ? camx / T : -((-camx + T - 1) / T);
+	for (int ty = ty0; ty * T < camy + dst->h; ty++) {
+		const int top = ty * T - camy;
+		const int r0 = top < 0 ? -top : 0, r1 = top + T > dst->h ? dst->h - top : T;
+		for (int tx = tx0; tx * T < camx + dst->w; tx++) {
+			const int n = cell(m, tx, ty);
+			Tile whole_tile;
+			const Tile *t = &m->tiles[n];
+			if (direct) {           /* every pixel, black too */
+				memset(&whole_tile, 0, sizeof(whole_tile));
+				whole_tile.kind = TILE_OPAQUE;
+				t = &whole_tile;
 			}
-		}
-}
-
-void gfx_map_draw(Surface *dst, const TileMap *m, int camx, int camy)
-{
-	for (int ty = camy >> 5; ty * 32 < camy + dst->h; ty++) {
-		const int top = ty * 32 - camy;
-		const int r0 = top < 0 ? -top : 0, r1 = top + 32 > dst->h ? dst->h - top : 32;
-		for (int tx = camx >> 5; tx * 32 < camx + dst->w; tx++) {
-			const Tile *t = &m->tiles[cell(m, tx, ty)];
 			if (t->kind == TILE_EMPTY) continue;
-			const int left = tx * 32 - camx;
-			const int c0 = left < 0 ? -left : 0, c1 = left + 32 > dst->w ? dst->w - left : 32;
+			const int left = tx * T - camx;
+			const int c0 = left < 0 ? -left : 0, c1 = left + T > dst->w ? dst->w - left : T;
+			const uint16_t *art = m->art->px + (size_t)((n / m->perrow) * T) * m->art->w + (n % m->perrow) * T;
 			for (int r = r0; r < r1; r++) {
 				uint16_t *d = dst->px + (size_t)(top + r) * dst->w + left;
-				if (t->kind == TILE_OPAQUE) {
-					memcpy(d + c0, t->row[r] + c0, (size_t)(c1 - c0) * 2);
-					continue;
+				const uint16_t *s = art + (size_t)r * m->art->w;
+				int a = c0, b = c1;
+				if (t->kind == TILE_MIXED) {
+					if (a < t->first[r]) a = t->first[r];
+					if (b > t->last[r]) b = t->last[r];
 				}
-				for (int k = 0; k < t->nruns[r]; k++) {
-					int s = t->run[r][k][0], e = s + t->run[r][k][1];
-					if (s < c0) s = c0;
-					if (e > c1) e = c1;
-					if (e > s) memcpy(d + s, t->row[r] + s, (size_t)(e - s) * 2);
+				if (b <= a) continue;
+				if (t->kind == TILE_OPAQUE || ((t->whole >> r) & 1)) {
+					memcpy(d + a, s + a, (size_t)(b - a) * 2);
+				} else {
+					for (int c = a; c < b; c++) if (s[c] != GFX_KEY) d[c] = s[c];
 				}
 			}
 		}
-	}
-}
-
-/* Copy n pixels. Both pointers are only 2-byte aligned. */
-static inline void copy16(uint16_t *d, const uint16_t *s, int n)
-{
-	memcpy(d, s, (size_t)n * 2);
-}
-
-void gfx_scene_fast(Surface *dst, const Surface *back, const TileMap *m, int camx, int camy)
-{
-	const int first = camx >> 5, shift = camx & 31;
-	const int cols = (dst->w + shift + 31) >> 5;
-	for (int y = 0; y < dst->h; y++) {
-		uint16_t *d = dst->px + (size_t)y * dst->w;
-		const uint16_t *b = back->px + (size_t)y * back->w;
-		const int wy = camy + y, ty = wy >> 5, row = wy & 31;
-		int pending = -1;       /* start of a stretch of plain background */
-		for (int i = 0; i < cols; i++) {
-			int left = i * 32 - shift;              /* screen x of the tile */
-			int c0 = left < 0 ? -left : 0;          /* visible part of it */
-			int c1 = left + 32 > dst->w ? dst->w - left : 32;
-			int x0 = left + c0;
-			const Tile *t = &m->tiles[cell(m, first + i, ty)];
-			if (t->kind == TILE_EMPTY || (t->kind == TILE_MIXED && t->nruns[row] == 0)) {
-				if (pending < 0) pending = x0;
-				continue;
-			}
-			if (pending >= 0) { copy16(d + pending, b + pending, x0 - pending); pending = -1; }
-			if (t->kind == TILE_OPAQUE) {
-				copy16(d + x0, t->row[row] + c0, c1 - c0);
-				continue;
-			}
-			/* mixed: background in the gaps, tile pixels in the runs */
-			int at = c0;
-			for (int k = 0; k < t->nruns[row]; k++) {
-				int s = t->run[row][k][0], e = s + t->run[row][k][1];
-				if (s < c0) s = c0;
-				if (e > c1) e = c1;
-				if (e <= s) continue;
-				if (s > at) copy16(d + left + at, b + left + at, s - at);
-				copy16(d + left + s, t->row[row] + s, e - s);
-				at = e;
-			}
-			if (c1 > at) copy16(d + left + at, b + left + at, c1 - at);
-		}
-		if (pending >= 0) copy16(d + pending, b + pending, dst->w - pending);
 	}
 }

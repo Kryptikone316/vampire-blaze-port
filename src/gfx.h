@@ -14,21 +14,23 @@ typedef struct {
 	uint16_t *px;
 } Surface;
 
-/* Map tiles with their transparency worked out once, so drawing a row of a
- * tile is a copy (opaque), nothing (empty) or a few copies (runs). */
+/* Map tiles with their transparency worked out once: nothing (empty), a copy (opaque) or,
+ * per row, the span that holds solid pixels and whether it is solid all through. Tiles are
+ * 32 or 64 pixels square, taken `perrow` to a row from the map's picture. */
 enum { TILE_EMPTY, TILE_OPAQUE, TILE_MIXED };
+#define GFX_TILE_MAX 64
 
 typedef struct {
 	uint8_t kind;
-	/* TILE_MIXED: per row, up to 17 runs of solid pixels as (start, length). */
-	uint8_t nruns[32];
-	uint8_t run[32][17][2];
-	const uint16_t *row[32];
+	uint8_t first[GFX_TILE_MAX], last[GFX_TILE_MAX];        /* solid pixels lie in [first, last) */
+	uint64_t whole;                                         /* bit r: row r is solid from first to last */
 } Tile;
 
 typedef struct {
 	int w, h;               /* in tiles */
-	int tile;               /* tile size in pixels (32 here) */
+	int tile;               /* tile size in pixels (32 or 64) */
+	int perrow;             /* tiles to a row of the picture */
+	const Surface *art;     /* the picture the tiles are taken from */
 	const uint8_t *cells;   /* w*h tile numbers, row by row */
 	Tile tiles[256];
 } TileMap;
@@ -51,17 +53,12 @@ void gfx_mix(Surface *dst, int dx, int dy, const Surface *src, int sx, int sy, i
              int alpha, int additive);
 void gfx_text(Surface *dst, int x, int y, int scale, uint16_t colour, const char *text);
 
-/* 0 on success: the map must use 32-pixel tiles taken 16 to a row from `art`. */
+/* 0 on success: tile size and tiles per row come from the file's header. */
 int  gfx_map_init(TileMap *m, const uint8_t *file, long size, const Surface *art);
 
 /* The tiles only, over what is already there. */
-void gfx_map_draw(Surface *dst, const TileMap *m, int camx, int camy);
+void gfx_map_draw(Surface *dst, const TileMap *m, int camx, int camy, int direct);
 
-/* Draw the whole background, then every tile over it (the plain way). */
-void gfx_scene_simple(Surface *dst, const Surface *back, const TileMap *m, int camx, int camy);
-/* The same picture, writing each pixel once where possible: background pixels
- * hidden behind a tile are never copied. */
-void gfx_scene_fast(Surface *dst, const Surface *back, const TileMap *m, int camx, int camy);
 
 static inline uint16_t gfx_rgb(int r, int g, int b)
 {

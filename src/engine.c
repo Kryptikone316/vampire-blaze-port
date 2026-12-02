@@ -1,6 +1,7 @@
 /* The frame loop, event actions, animation and character drawing, in the order
  * zg.exe 1.6.3 does them. */
 #include "engine.h"
+#include "PHL.h"
 #include <math.h>
 #include "trig.h"
 
@@ -455,22 +456,33 @@ static void draw_layer(ZgGame *g, int ev, Picture *p)
 	}
 }
 
-/* A map drawing event: its position is the part of the map on screen. */
+/* A map drawing event: its position is the part of the map on screen. dDrawFn: 0 layer (black
+ * shows through), 1 direct, 2/3 half (every other frame: mixed half and half here), 4/5 mixed
+ * with dBlend or added (3D), 6 not drawn. */
 static void draw_map(ZgGame *g, int ev, Picture *p)
 {
 	const TileMap *m = zg_event_map(g, ev);
 	const int camx = (int)near_floor(zg_getf(g, ev, R_XNPOS));
 	const int camy = (int)near_floor(zg_getf(g, ev, R_YNPOS));
+	const int fn = zg_geti(g, ev, R_DRAWFN);
 	zg_seti(g, ev, R_XPOS, zg_geti(g, ev, R_XNPOS));
 	zg_seti(g, ev, R_YPOS, zg_geti(g, ev, R_YNPOS));
-	if (!p->dst || !m) return;
-	if (p->has_backdrop) {
-		gfx_scene_fast(p->dst, &p->backdrop, m, camx, camy);
-		p->has_backdrop = 0;
-		p->cleared = 1;
+	if (!p->dst || !m || fn == 6) return;
+	settle(p);
+	if (fn == 1) {
+		gfx_map_draw(p->dst, m, camx, camy, 1);
+	} else if (fn == 2 || fn == 3 || fn == 4 || fn == 5) {
+		/* drawn on a copy of what is there, then mixed in */
+		static uint16_t scratch[SCREEN_W * SCREEN_H];
+		Surface layer = { p->dst->w, p->dst->h, scratch };
+		if (fn >= 4) memcpy(scratch, p->dst->px, sizeof(scratch));
+		else memcpy(scratch, p->dst->px, sizeof(scratch));
+		gfx_map_draw(&layer, m, camx, camy, 0);
+		const int alpha = fn >= 4 ? zg_geti(g, ev, R_BLEND) : 50;
+		gfx_mix(p->dst, 0, 0, &layer, 0, 0, layer.w, layer.h, alpha, 0);
+		(void)alpha;
 	} else {
-		settle(p);
-		gfx_map_draw(p->dst, m, camx, camy);
+		gfx_map_draw(p->dst, m, camx, camy, 0);
 	}
 }
 
