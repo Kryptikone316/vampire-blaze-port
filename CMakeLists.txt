@@ -24,6 +24,6 @@ else()
 	set(PLATFORM src/host/platform.c)
 endif()
 
-add_executable(vampireblaze src/main.c src/sound.c src/options.c ${COMMON} ${PLATFORM})
+add_executable(vampireblaze src/main.c src/sound.c src/options.c src/exitmenu.c ${COMMON} ${PLATFORM})
 target_include_directories(vampireblaze PRIVATE src)
 target_link_libraries(vampireblaze pthread dl m)

@@ -9,6 +9,7 @@
 #include "PHL.h"
 #include "data.h"
 #include "engine.h"
+#include "exitmenu.h"
 #include "options.h"
 #include "sound.h"
 
@@ -205,6 +206,8 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (PHL_Init() != 0) return 3;
+	static ExitMenu exitmenu;
+	exitmenu_load(&exitmenu, &game);
 	Options options;
 	memset(&options, 0, sizeof(options));
 	options.stage = 1;
@@ -285,11 +288,16 @@ int main(int argc, char **argv)
 			 * after it has been let go, so one press never acts twice */
 			unsigned k = read_keys(game.scene.id, &game);
 			blocked &= k;
-			const unsigned for_game = k & ~blocked;
+			unsigned for_game = k & ~blocked;
+			if (exitmenu_step(&exitmenu, &game, &for_game)) game.quit = 1;      /* EXIT GAME on the title menu */
+			if (exitmenu.sound >= 0 && sound) {
+				const AudioEvent click = { AUDIO_SFX, exitmenu.sound, 0, game.scene.id };
+				sound_event(&click);
+			}
 			key_history[key_steps++ % KEY_HISTORY] = for_game;
 			const long loads = game.loads;
 			zg_game_step(&game, for_game, s == STEPS_PER_PICTURE - 1 ? &screen : NULL);
-			if (game.loads != loads) loaded = 1;    /* the same scene again, too */
+			if (game.loads != loads) { loaded = 1; exitmenu_load(&exitmenu, &game); }    /* the same scene again, too */
 			if (sound)
 				for (int i = 0; i < game.naudio; i++) sound_event(&game.audio[i]);
 			if (game.scene.id != scene) {
@@ -299,6 +307,7 @@ int main(int argc, char **argv)
 			if (s == 0) half = PHL_Now();
 		}
 		if (game.quit) break;
+		exitmenu_draw(&exitmenu, &game, &screen);
 
 		const int64_t t1 = PHL_Now(), cpu1 = PHL_ThreadCpu();
 		PHL_Present();

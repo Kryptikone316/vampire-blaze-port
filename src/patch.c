@@ -41,8 +41,33 @@ static void fix_guard(Surface *s, int gx, int gy, int px, int py, int place)
 	}
 }
 
+/* The pause menu's second question reads "REALY?". The second L is a copy of the first, and the
+ * line is set back five pixels so that it stays centred. (x0, y0): the R's left, and the top row of
+ * the letters, in the picture. */
+static void fix_really(Surface *s, int x0, int y0)
+{
+	enum { ROWS = 18, FROM = 0, L_AT = 35, L_W = 10, REST_AT = 45, REST_W = 35, SHIFT = 5 };
+	if (y0 < 2 || y0 + ROWS > s->h || x0 - 12 < 0 || x0 + REST_AT + REST_W + L_W > s->w) return;
+	for (int j = y0 - 2; j < y0 - 2 + ROWS; j++) {
+		uint16_t *row = s->px + (size_t)j * s->w;
+		uint16_t old[L_AT + L_W + REST_W + 16];
+		const int n = REST_AT + REST_W;
+		memcpy(old, row + x0, n * 2);
+		const uint16_t bg = row[x0 - 10];
+		for (int i = x0 - 10; i < x0 + n + L_W; i++) row[i] = bg;
+		memcpy(row + x0 - SHIFT, old, (L_AT + L_W) * 2);                   /* R E A L */
+		memcpy(row + x0 - SHIFT + L_AT + L_W, old + L_AT, L_W * 2);       /* the second L */
+		memcpy(row + x0 - SHIFT + L_AT + 2 * L_W, old + REST_AT, REST_W * 2);   /* Y ? */
+	}
+	(void)FROM;
+}
+
 void zg_patch_image(const char *path, Surface *s)
 {
+	if (ends_with(path, "OBJECT.PNG") && s->w == 1024 && s->h == 894) {
+		fix_really(s, 81, 722);
+		fix_really(s, 849, 594);
+	}
 	if (ends_with(path, "TITLE.PNG") && s->w == 768 && s->h == 2345) {
 		fix_guard(s, 45, 1814, 41, 1872, 37);           /* grey */
 		fix_guard(s, 237, 1814, 233, 1872, 229);        /* orange */
