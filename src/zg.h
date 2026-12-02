@@ -94,6 +94,8 @@ static inline uint8_t *zg_record(const ZgScene *s, int id) { return s->rec + (lo
 uint8_t *zg_evd_decode(const uint8_t *in, long len, long *outlen);
 
 int  zg_scene_load(ZgScene *s, int scene_id);
+/* patch.c: repairs made to a picture as it is loaded */
+void zg_patch_image(const char *path, Surface *s);
 void zg_scene_free(ZgScene *s);
 
 /* Draw the scene's drawing events as the records stand now. `frame` selects the

@@ -93,6 +93,8 @@ int zg_scene_load(ZgScene *s, int scene_id)
 				s->image_shared[s->nimages] = 1;
 			} else if (data_load_image(path, &s->image[s->nimages], 1)) {
 				goto fail;
+			} else {
+				zg_patch_image(path, &s->image[s->nimages]);
 			}
 			snprintf(s->image_path[s->nimages], sizeof(s->image_path[0]), "%s", path);
 			s->nimages++;
