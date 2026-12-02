@@ -143,6 +143,7 @@ void zg_particles_hit(ZgGame *g, int self, int ev, int reach, int rate, int eras
 
 /* collision.c: the commands that test against objects and maps */
 void  zg_hit_rects(ZgGame *g, int self, int first, int last);
+int   zg_hit_rects_push(ZgGame *g, int self, int first, int last, int mask);
 int   zg_hit_rects_solid(ZgGame *g, int self, int first, int last, int mask);
 int   zg_map_hit(ZgGame *g, int self, int mapevent, int first_chip, int last_chip);
 int   zg_map_slope(ZgGame *g, int self, int mapevent, int chip, float n, int a);

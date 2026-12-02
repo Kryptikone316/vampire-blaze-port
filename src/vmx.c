@@ -3,6 +3,7 @@
  * zg_vm_extra() is asked first by the command interpreter in vm.c: 1 = handled. */
 #include "engine.h"
 #include "data.h"
+#include "PHL.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -244,6 +245,55 @@ int zg_vm_extra(ZgGame *g, int self, int op, const int32_t *arg)
 		for (int i = 0; i < 8; i++) SET(a + i, (float)v[i]);
 		return 1;
 	}
+	case 35: {      /* in_screen: keep this one inside the view of drawing event a (overhang b, c) */
+		int x1 = 0, y1 = 0, x2 = SCREEN_W, y2 = SCREEN_H;
+		if (a) {
+			if (!event_ok(g, a) || zg_geti(g, a, R_SCRCNT) == 0) return 1;
+			if (zg_geti(g, a, 0x08c)) {
+				x1 = zg_geti(g, a, R_DRAWX1); y1 = zg_geti(g, a, R_DRAWY1);
+				x2 = zg_geti(g, a, R_DRAWX2); y2 = zg_geti(g, a, R_DRAWY2);
+			}
+		}
+		const float vx = zg_getf(g, a, R_XNPOS), vy = zg_getf(g, a, R_YNPOS);
+		const float left = (float)(x1 - b) + vx, top = (float)(y1 - c) + vy;
+		const float right = (float)(x2 + b) + vx, bottom = (float)(y2 + c) + vy;
+		float x = zg_getf(g, self, R_XNPOS), y = zg_getf(g, self, R_YNPOS);
+		if (left > x) { x = left; zg_seti(g, self, R_XADD, 0); }
+		if (top > y) { y = top; zg_seti(g, self, R_YADD, 0); }
+		if ((float)zg_geti(g, self, R_SXSIZ) + x > right) { x = right - (float)zg_geti(g, self, R_SXSIZ); zg_seti(g, self, R_XADD, 0); }
+		if ((float)zg_geti(g, self, R_SYSIZ) + y > bottom) { y = bottom - (float)zg_geti(g, self, R_SYSIZ); zg_seti(g, self, R_YADD, 0); }
+		zg_setf(g, self, R_XNPOS, x);
+		zg_setf(g, self, R_YNPOS, y);
+		return 1;
+	}
+	case 93:        /* hit_evt_act2: events a..b are pushed out of this one; sides met to variable c, mask d */
+		SET(c, (float)zg_hit_rects_push(g, self, a, b, d));
+		return 1;
+	case 57: {      /* 128addway: add movement in direction a (or var b) of 128 at speed c (or var d) */
+		const int dir = INDEX(b, a) & 127;
+		const float speed = VALUE(d, c);
+		zg_setf(g, self, R_XADD, (float)((double)zg_dir_x(256, dir * 2) * speed * 0.0001) + zg_getf(g, self, R_XADD));
+		zg_setf(g, self, R_YADD, (float)((double)zg_dir_y(256, dir * 2) * speed * 0.0001) + zg_getf(g, self, R_YADD));
+		zg_seti(g, self, R_MANGLE, dir * 2);
+		zg_setf(g, self, R_MSPEED, speed);
+		return 1;
+	}
+	case 113: {     /* 256add_way2: cXadd = cXadd x ratio (var d) + the step in direction a (or var b) at speed c */
+		const int dir = INDEX(b, a) & 255;
+		const float speed = NUMBER(c), ratio = GET(d);
+		zg_setf(g, self, R_XADD, ratio * zg_getf(g, self, R_XADD) + (float)((double)zg_dir_x(256, dir) * speed * 0.0001));
+		zg_setf(g, self, R_YADD, ratio * zg_getf(g, self, R_YADD) + (float)((double)zg_dir_y(256, dir) * speed * 0.0001));
+		zg_seti(g, self, R_MANGLE, dir);
+		zg_seti(g, self, R_MSPEED, a);          /* as the original leaves it */
+		return 1;
+	}
+	case 135:       /* set_move: cXadd = var a or c, cYadd = var b or d */
+		zg_setf(g, self, R_XADD, a ? GET(a) : NUMBER(c));
+		zg_setf(g, self, R_YADD, b ? GET(b) : NUMBER(d));
+		return 1;
+	case 70:        /* bit_l_shift: variable c = variable a << b */
+		SET(c, (float)((int)GET(a) << (b & 31)));
+		return 1;
 	case 164:       /* get_keyinput: the key-config screen asks for any key; none is ever typed here */
 		zg_seti(g, self, R_RETVAL, 0);
 		return 1;

@@ -142,6 +142,71 @@ int zg_hit_rects_solid(ZgGame *g, int self, int first, int last, int mask)
 	return all;
 }
 
+/* Move `o` out of `self` on one side of self (the other way round from push_out). */
+static void push_other(ZgGame *g, int self, int o, int side)
+{
+	const Box s = NEXT_BOX(self), b = NEXT_BOX(o);
+	switch (side) {
+	case SIDE_TOP:    zg_setf(g, o, R_YNPOS, zg_getf(g, o, R_YNPOS) + (s.y1 - b.y2) - 1.0f); break;
+	case SIDE_BOTTOM: zg_setf(g, o, R_YNPOS, zg_getf(g, o, R_YNPOS) + (s.y2 - b.y1) + 1.0f); break;
+	case SIDE_LEFT:   zg_setf(g, o, R_XNPOS, zg_getf(g, o, R_XNPOS) + (s.x1 - b.x2) - 1.0f); break;
+	default:          zg_setf(g, o, R_XNPOS, zg_getf(g, o, R_XNPOS) + (s.x2 - b.x1) + 1.0f); break;
+	}
+}
+
+/* hit_evt_act2: the others are pushed out of self (zg.exe 0x4279a0). Returns the sides met, as
+ * seen from self; only sides in `mask` push. */
+int zg_hit_rects_push(ZgGame *g, int self, int first, int last, int mask)
+{
+	const Box s = NEXT_BOX(self);
+	int head = 0, count = 0, all = 0, applied = 0;
+	zg_seti(g, self, R_HITEVT, 0);
+	zg_seti(g, self, R_RETVAL, 0);
+	clip_range(g, &first, &last);
+	for (int o = first; o <= last; o++) {
+		if (o == self || !overlaps(g, &s, o)) continue;
+		zg_seti(g, o, R_HITEVT, head);
+		head = o;
+		count++;
+	}
+	if (!count) return 0;
+	if (count > 1) {
+		for (int o = head; o > 0 && o < g->scene.total; ) {
+			const int met = sides_met(g, self, o), side = met & mask, next = zg_geti(g, o, R_HITEVT);
+			all |= met;
+			zg_seti(g, o, R_HITEVT, 0);
+			if (side == 1 || side == 2 || side == 4 || side == 8) {
+				push_other(g, self, o, side);
+				zg_seti(g, self, R_HITEVT, o);
+				zg_seti(g, o, R_HITEVT, self);
+				zg_seti(g, o, R_HITDIR, side);
+				applied++;
+			}
+			o = next;
+		}
+	} else {
+		const int met = sides_met(g, self, head), side = met & mask;
+		int how = 0;
+		all = met;
+		zg_seti(g, head, R_HITEVT, 0);
+		switch (side) {
+		case 1: case 3: case 9:   how = SIDE_TOP; break;
+		case 4: case 6: case 12:  how = SIDE_BOTTOM; break;
+		case 2:                   how = SIDE_RIGHT; break;
+		case 8:                   how = SIDE_LEFT; break;
+		}
+		if (how) {
+			push_other(g, self, head, how);
+			zg_seti(g, self, R_HITEVT, head);
+			zg_seti(g, head, R_HITEVT, self);
+			zg_seti(g, head, R_HITDIR, side);
+			applied = 1;
+		}
+	}
+	zg_seti(g, self, R_RETVAL, applied);
+	return all;
+}
+
 /* ------------------------------------------------------------- maps */
 
 TileMap *zg_event_map(ZgGame *g, int mapevent)
