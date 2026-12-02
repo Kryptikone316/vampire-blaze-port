@@ -178,7 +178,8 @@ int data_load_image(const char *name, Surface *out, int keyed)
 	if (!out->px) { stbi_image_free(rgb); return -1; }
 	for (long i = 0; i < (long)w * h; i++) {
 		int r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
-		out->px[i] = (keyed && r < 16 && g < 16 && b < 16) ? GFX_KEY : gfx_rgb(r, g, b);
+		/* the original runs in 16 bit colour: the colour key is black as 565 (0), nothing else */
+		out->px[i] = gfx_rgb(r, g, b);
 	}
 	stbi_image_free(rgb);
 	return 0;

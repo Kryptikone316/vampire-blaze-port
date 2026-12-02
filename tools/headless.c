@@ -85,6 +85,7 @@ int main(int argc, char **argv)
 				menu.changed = 0;
 			}
 		}
+		g.maxdraw = getenv("VB_MAXDRAW") && getenv("VB_TRACE") && atol(getenv("VB_TRACE")) == s ? atoi(getenv("VB_MAXDRAW")) : 0; g.drawn = 0;
 		g.trace = getenv("VB_TRACE") && atol(getenv("VB_TRACE")) == s;
 		if (!frozen) zg_game_step(&g, for_game, want ? &screen : NULL);
 		else g.naudio = 0;

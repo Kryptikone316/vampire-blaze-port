@@ -333,6 +333,7 @@ void zg_draw_char(ZgGame *g, int obj, Surface *dst)
 	int sx = zg_geti(g, obj, R_DRAWX1), sy = zg_geti(g, obj, R_DRAWY1);
 	int w = zg_geti(g, obj, R_DRAWX2) - sx, h = zg_geti(g, obj, R_DRAWY2) - sy;
 	if (w <= 0 || h <= 0) return;
+	if (g->maxdraw && ++g->drawn > g->maxdraw) return;
 	if (g->trace) fprintf(stderr, "draw %d (image %dx%d): fn %d bmp %d at %d,%d src %d,%d %dx%d blend %d zoom %g angle %d\n", obj, img->w, img->h, fn, bmp, x, y, sx, sy, w, h,
 	                      zg_geti(g, obj, R_BLEND), zg_getf(g, obj, R_ZOOM), zg_geti(g, obj, R_ANGLE));
 	switch (fn) {
