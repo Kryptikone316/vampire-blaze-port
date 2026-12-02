@@ -64,6 +64,7 @@ static int script_level = FULL_LEVEL, user_level = 100;
 static int stat_voices;
 static long stat_clipped;
 static Music *music;            /* the audio thread's own */
+static int music_request;       /* under the lock: counts music requests */
 
 /* ------------------------------------------------------------- loading */
 
@@ -175,6 +176,9 @@ static void music_free(Music *m)
 /* the audio thread must have stopped */
 void sound_close(void)
 {
+	pthread_mutex_lock(&lock);
+	music_request++;                /* a track still being loaded is thrown away */
+	pthread_mutex_unlock(&lock);
 	music_free(music);
 	music_free(incoming);
 	music = incoming = NULL;
@@ -216,6 +220,26 @@ static Music *music_load(const char *path, int loop)
 	return m;
 }
 
+/* Loading music (inflating a few megabytes, starting the decoder) takes a good fraction of a
+ * second on the handheld, so it is done on a thread of its own and handed over when ready - unless
+ * another request came in meanwhile. */
+typedef struct { char path[132]; int loop, request; } Job;
+
+static void hand_over(Music *next);
+
+static void *music_thread(void *arg)
+{
+	Job *job = arg;
+	Music *m = music_load(job->path, job->loop);
+	pthread_mutex_lock(&lock);
+	const int current = job->request == music_request;
+	pthread_mutex_unlock(&lock);
+	if (current) hand_over(m);
+	else music_free(m);
+	free(job);
+	return NULL;
+}
+
 static void hand_over(Music *next)
 {
 	pthread_mutex_lock(&lock);
@@ -240,7 +264,19 @@ void sound_event(const AudioEvent *e)
 		pthread_mutex_unlock(&lock);
 	} else if (e->kind == AUDIO_MUSIC) {
 		const Entry *r = find(e->scene, RES_MUSIC, e->id);
-		if (r) hand_over(music_load(r->path, e->loop));
+		if (r) {
+			Job *job = calloc(1, sizeof(*job));
+			pthread_t t;
+			pthread_mutex_lock(&lock);
+			const int request = ++music_request;
+			pthread_mutex_unlock(&lock);
+			if (!job) return;
+			snprintf(job->path, sizeof(job->path), "%s", r->path);
+			job->loop = e->loop;
+			job->request = request;
+			if (pthread_create(&t, NULL, music_thread, job) == 0) pthread_detach(t);
+			else { hand_over(music_load(job->path, job->loop)); free(job); }
+		}
 	} else if (e->kind == AUDIO_STOP_SFX) {
 		const Entry *r = find(e->scene, RES_SOUND, e->id);
 		if (!r || r->sample < 0) return;
@@ -248,6 +284,9 @@ void sound_event(const AudioEvent *e)
 		samples[r->sample].playing = 0;
 		pthread_mutex_unlock(&lock);
 	} else if (e->kind == AUDIO_STOP_MUSIC) {
+		pthread_mutex_lock(&lock);
+		music_request++;
+		pthread_mutex_unlock(&lock);
 		hand_over(NULL);
 	} else if (e->kind == AUDIO_VOLUME) {
 		pthread_mutex_lock(&lock);

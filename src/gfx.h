@@ -36,6 +36,7 @@ typedef struct {
 	Tile tiles[256];
 } TileMap;
 
+void gfx_copy_keyed(uint16_t *d, const uint16_t *s, int n);
 void gfx_fill(Surface *dst, int x, int y, int w, int h, uint16_t colour);
 /* The w by h box at x,y (inside the picture) turned left to right in place. */
 void gfx_mirror(Surface *s, int x, int y, int w, int h);

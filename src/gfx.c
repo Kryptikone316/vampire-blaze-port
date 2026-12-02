@@ -5,6 +5,22 @@
 
 #include "third_party/font8x8_basic.h"
 
+/* Copy n pixels, leaving out those equal to GFX_KEY. Two at a time: both clear is skipped, both set
+ * is one 32-bit store. (Loads and stores go through memcpy: the pointers are only 2-byte aligned.) */
+void gfx_copy_keyed(uint16_t *d, const uint16_t *s, int n)
+{
+	int i = 0;
+	for (; i + 2 <= n; i += 2) {
+		uint32_t v;
+		memcpy(&v, s + i, 4);
+		if (!v) continue;
+		if ((s[i] != GFX_KEY) & (s[i + 1] != GFX_KEY)) memcpy(d + i, &v, 4);
+		else if (s[i] != GFX_KEY) d[i] = s[i];
+		else d[i + 1] = s[i + 1];
+	}
+	if (i < n && s[i] != GFX_KEY) d[i] = s[i];
+}
+
 void gfx_fill(Surface *dst, int x, int y, int w, int h, uint16_t colour)
 {
 	if (x < 0) { w += x; x = 0; }
@@ -13,6 +29,7 @@ void gfx_fill(Surface *dst, int x, int y, int w, int h, uint16_t colour)
 	if (y + h > dst->h) h = dst->h - y;
 	for (int j = 0; j < h; j++) {
 		uint16_t *d = dst->px + (size_t)(y + j) * dst->w + x;
+		if (!colour) { memset(d, 0, (size_t)w * 2); continue; }
 		for (int i = 0; i < w; i++) d[i] = colour;
 	}
 }
@@ -34,8 +51,7 @@ void gfx_blit(Surface *dst, int dx, int dy, const Surface *src, int sx, int sy, 
 		if (!keyed) {
 			memcpy(d, s, (size_t)w * 2);
 		} else {
-			for (int i = 0; i < w; i++)
-				if (s[i] != GFX_KEY) d[i] = s[i];
+			gfx_copy_keyed(d, s, w);
 		}
 	}
 }

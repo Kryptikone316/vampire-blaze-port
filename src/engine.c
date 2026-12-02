@@ -324,7 +324,21 @@ static void wave_advance(ZgGame *g, int obj)
 	zg_setf(g, obj, R_WAVEPHASE, phase);
 }
 
+static void draw_char_inner(ZgGame *g, int obj, Surface *dst);
+
 void zg_draw_char(ZgGame *g, int obj, Surface *dst)
+{
+	if (!g->prof) { draw_char_inner(g, obj, dst); return; }
+	const int64_t t0 = PHL_Now();
+	draw_char_inner(g, obj, dst);
+	const int fn = zg_geti(g, obj, R_DRAWFN) & 63;
+	const int64_t dt = PHL_Now() - t0;
+	g->prof_ns[fn] += dt;
+	if (obj < 4096) g->prof_obj[obj] += dt;
+	g->prof_n[fn]++;
+}
+
+static void draw_char_inner(ZgGame *g, int obj, Surface *dst)
 {
 	int fn = zg_geti(g, obj, R_DRAWFN), bmp = zg_geti(g, obj, R_BMPID);
 	if (fn == ZG_DRAW_NONE || bmp < 0 || bmp >= g->scene.nimages) return;
@@ -445,7 +459,7 @@ static void settle(Picture *p)
 static int as_backdrop(ZgGame *g, int c, Picture *p)
 {
 	int bmp = zg_geti(g, c, R_BMPID);
-	if (p->cleared || p->has_backdrop || zg_geti(g, c, R_DRAWFN) != ZG_DRAW_LAYER
+	if (p->cleared || p->has_backdrop || (zg_geti(g, c, R_DRAWFN) != ZG_DRAW_LAYER && zg_geti(g, c, R_DRAWFN) != ZG_DRAW_DIRECT)
 	    || bmp < 0 || bmp >= g->scene.nimages) return 0;
 	const Surface *img = &g->scene.image[bmp];
 	if ((int)zg_getf(g, c, R_XDWPOS) || (int)zg_getf(g, c, R_YDWPOS) || zg_geti(g, c, R_DRAWX1)

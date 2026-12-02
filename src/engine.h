@@ -72,6 +72,9 @@ typedef struct {
 	ZgMessage msg;
 	int quit;
 	int maxdraw, drawn;             /* tools: stop drawing after this many things */
+	int prof;                       /* tools: time the drawing methods */
+	int64_t prof_obj[4096];
+	int64_t prof_ns[64]; long prof_n[64];
 	int trace;                      /* tools: say what is drawn */
 	long loads;                     /* scenes loaded, saves included */
 	long steps;                     /* 1/60 s since start */

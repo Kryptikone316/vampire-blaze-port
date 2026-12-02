@@ -61,6 +61,7 @@ int main(int argc, char **argv)
 	g.level = getenv("COD_LEVEL");
 	g.mirror = getenv("COD_MIRROR") != NULL;
 	long steps = atol(argv[2]);
+	g.prof = getenv("VB_PROF") != NULL;
 	FILE *wav = NULL;
 	if (getenv("COD_WAV") && !sound_open() && (wav = fopen(getenv("COD_WAV"), "wb")) != NULL) {
 		static const unsigned char head[44] = { 'R','I','F','F', 0,0,0,0, 'W','A','V','E', 'f','m','t',' ',
@@ -68,6 +69,7 @@ int main(int argc, char **argv)
 		fwrite(head, 1, sizeof(head), wav);
 	}
 	int last_scene = 1;
+	int64_t total_ns = 0;
 	for (long s = 1; s <= steps && !g.quit; s++) {
 		int want = listed(argv[4], s);
 		static PortMenu menu;
@@ -87,7 +89,8 @@ int main(int argc, char **argv)
 		}
 		g.maxdraw = getenv("VB_MAXDRAW") && getenv("VB_TRACE") && atol(getenv("VB_TRACE")) == s ? atoi(getenv("VB_MAXDRAW")) : 0; g.drawn = 0;
 		g.trace = getenv("VB_TRACE") && atol(getenv("VB_TRACE")) == s;
-		if (!frozen) zg_game_step(&g, for_game, want ? &screen : NULL);
+		const int64_t t_step = PHL_Now();
+		if (!frozen) { zg_game_step(&g, for_game, (want || g.prof) ? &screen : NULL); total_ns += PHL_Now() - t_step; }
 		else g.naudio = 0;
 		if (getenv("COD_MENU") && want) menu_draw(&menu, &g, &screen);
 		if (wav) {              /* one step is 800 samples at 48000 a second */
@@ -126,6 +129,9 @@ int main(int argc, char **argv)
 		fseek(wav, 40, SEEK_SET); fwrite(&sizes[1], 4, 1, wav);
 		fclose(wav);
 	}
+	if (g.prof) for (int k = 0; k < 12; k++) { int best = 0; for (int o = 1; o < 4096; o++) if (g.prof_obj[o] > g.prof_obj[best]) best = o; if (!g.prof_obj[best]) break; printf("object %d: %.1f ms\n", best, g.prof_obj[best] / 1e6); g.prof_obj[best] = 0; }
+	if (g.prof) printf("all steps: %.1f ms, %.3f ms each\n", total_ns / 1e6, total_ns / 1e6 / (double)steps);
+	if (g.prof) for (int f = 0; f < 64; f++) if (g.prof_n[f]) printf("draw method %2d: %7ld draws, %8.1f us each, %7.1f ms in all\n", f, g.prof_n[f], g.prof_ns[f] / 1e3 / g.prof_n[f], g.prof_ns[f] / 1e6);
 	zg_save_wait();
 	printf("ended after %ld steps in scene %d%s\n", g.steps, g.scene.id, g.quit ? " (game asked to quit)" : "");
 	return 0;

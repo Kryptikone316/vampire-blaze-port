@@ -52,7 +52,8 @@ void gfx_mix(Surface *dst, int dx, int dy, const Surface *src, int sx, int sy, i
 			for (int i = 0; i < w; i++) if (s[i]) d[i] = mix_add(d[i], s[i], a);
 		} else {
 			/* textures are keyed on black like every picture */
-			for (int i = 0; i < w; i++) if (s[i]) d[i] = a == 32 ? s[i] : mix_normal(d[i], s[i], a);
+			if (a == 32) gfx_copy_keyed(d, s, w);
+			else for (int i = 0; i < w; i++) if (s[i]) d[i] = mix_normal(d[i], s[i], a);
 		}
 	}
 }
@@ -68,17 +69,19 @@ void gfx_quad(Surface *dst, const Surface *src, int sx, int sy, int sw, int sh,
 	if (angle == 0) {
 		const int x0 = (int)floorf(left + 0.5f), y0 = (int)floorf(top + 0.5f);
 		if (dw == sw && dh == sh) { gfx_mix(dst, x0, y0, src, sx, sy, sw, sh, alpha, additive); return; }
-		for (int j = 0; j < dh; j++) {
-			const int y = y0 + j;
-			if (y < 0 || y >= dst->h) continue;
+		/* only the visible part, stepping through the source in fixed point (no division per pixel) */
+		int j0 = y0 < 0 ? -y0 : 0, j1 = y0 + dh > dst->h ? dst->h - y0 : dh;
+		int i0 = x0 < 0 ? -x0 : 0, i1 = x0 + dw > dst->w ? dst->w - x0 : dw;
+		if (j0 >= j1 || i0 >= i1) return;
+		const uint32_t kx = (uint32_t)(((uint64_t)sw << 16) / (uint32_t)dw);
+		for (int j = j0; j < j1; j++) {
 			const uint16_t *s = src->px + (size_t)(sy + (int)((long)j * sh / dh)) * src->w + sx;
-			uint16_t *d = dst->px + (size_t)y * dst->w;
-			for (int i = 0; i < dw; i++) {
-				const int x = x0 + i;
-				if (x < 0 || x >= dst->w) continue;
-				const uint16_t p = s[(long)i * sw / dw];
-				if (additive) { if (p) d[x] = mix_add(d[x], p, a); }
-				else if (p) d[x] = mix_normal(d[x], p, a);
+			uint16_t *d = dst->px + (size_t)(y0 + j) * dst->w + x0;
+			uint32_t u = kx * (uint32_t)i0;
+			for (int i = i0; i < i1; i++, u += kx) {
+				const uint16_t p = s[u >> 16];
+				if (additive) { if (p) d[i] = mix_add(d[i], p, a); }
+				else if (p) d[i] = mix_normal(d[i], p, a);
 			}
 		}
 		return;
