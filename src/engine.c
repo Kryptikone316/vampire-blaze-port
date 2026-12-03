@@ -67,6 +67,10 @@ static int load_scene(ZgGame *g, int id)
 	/* The Steam edition keeps a character's size (dSXsize, dSYsize) as a float; the engine works with
 	 * whole dots, as in the 2007 data. Whole numbers cannot be as big as a float's bits. */
 	for (int e = 0; e < next.total; e++) {
+		/* objects only: in a script's record the same words are the arguments of its lines */
+		const int kind = obj[e][R_KIND / 4], state = obj[e][0];
+		if (state == ZG_DATA || (kind != ZG_KIND_CHAR && kind != ZG_KIND_CHARDRAW && kind != ZG_KIND_MAPDRAW
+		                         && kind != ZG_KIND_PARTICLEDRAW)) continue;
 		for (int w = R_SXSIZ / 4; w <= R_SYSIZ / 4; w++) {
 			int32_t v = obj[e][w];
 			if (v > 65536 || v < -65536) {

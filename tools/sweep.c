@@ -77,6 +77,8 @@ int main(int argc, char **argv)
 				if (zg_geti(&g, id, R_STATE) != ZG_ACTIVE) printf("step %ld: enemy left ACTIVE\n", i);
 			}
 		}
+		if (getenv("MAPWATCH")) { static int ps[8]; const int ids[5] = { 10, 11, 12, 13, 49 };
+			for (int k = 0; k < 5; k++) { int st = zg_geti(&g, ids[k], R_STATE); if (st != ps[k]) { printf("step %ld: map event %d state %d -> %d (current event %d script %d)\n", i, ids[k], ps[k], st, g.current, zg_geti(&g, g.current, R_SCRIPTID)); ps[k] = st; } } }
 		float x = zg_getf(&g, 720, R_XNPOS);
 		if (zg_geti(&g, 720, R_STATE) == ZG_ACTIVE && x > maxx && x < 1e7f) maxx = x;
 		if (x > 1e8f || x < -1e8f) { printf("hero position broken at step %ld: %g\n", i, x); return 1; }

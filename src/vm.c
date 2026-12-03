@@ -672,6 +672,14 @@ void zg_run_script(ZgGame *g, int obj, int script)
 		if (ins[0]) execute(g, obj, ins[0], ins + 1);
 #ifdef VB_DEBUG
 		{
+			static int sw_obj = -2, sw_last = -1;
+			if (sw_obj == -2) { const char *e = getenv("VB_STATEWATCH"); sw_obj = e ? atoi(e) : -1; }
+			if (sw_obj >= 0 && event_ok(g, sw_obj)) {
+				const int st = zg_geti(g, sw_obj, R_STATE);
+				if (st != sw_last) { if (sw_last >= 0) fprintf(stderr, "statewatch: step %ld event %d state %d -> %d by obj %d script %d line %d op %d (%d %d %d %d) b0=%d b1=%d g8=%d\n", (long)g->steps, sw_obj, sw_last, st, obj, script, pc, ins[0], ins[1], ins[2], ins[3], ins[4], zg_geti(g, obj, R_B), zg_geti(g, obj, R_B + 4), g->global[8]); sw_last = st; }
+			}
+		}
+		{
 			static int watch_obj = -2;
 			if (watch_obj == -2) { const char *e = getenv("VB_POSWATCH"); watch_obj = e ? atoi(e) : -1; }
 			if (watch_obj >= 0 && event_ok(g, watch_obj)) {
