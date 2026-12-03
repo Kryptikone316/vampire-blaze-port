@@ -20,6 +20,13 @@
  * found when the archive is opened: "vampireblaze/gamefile/". */
 static char root[256];
 
+/* Folder mode: a player-supplied unpacked copy of the game (for example the Steam
+ * edition). Every file under it is indexed once, so lookups ignore case. */
+struct tree_file { char *key; char *real; };
+static struct tree_file *tree;
+static int tree_count, tree_cap;
+static char tree_base[1024];
+
 static uint8_t *zip;
 static long zip_size;
 static long cd_offset;
@@ -84,9 +91,85 @@ static int load_zip(const char *file)
 	return -1;
 }
 
+static int fold(int c);
+
+static void tree_add(const char *rel)
+{
+	if (tree_count == tree_cap) {
+		int nc = tree_cap ? tree_cap * 2 : 512;
+		struct tree_file *t = realloc(tree, sizeof(*t) * (size_t)nc);
+		if (!t) return;
+		tree = t;
+		tree_cap = nc;
+	}
+	char *key = strdup(rel), *real = strdup(rel);
+	if (!key || !real) { free(key); free(real); return; }
+	for (char *c = key; *c; c++) *c = (char)fold((unsigned char)*c);
+	tree[tree_count].key = key;
+	tree[tree_count].real = real;
+	tree_count++;
+}
+
+static void tree_scan(const char *rel, int depth)
+{
+	char dir[1024];
+	if (snprintf(dir, sizeof(dir), "%s%s%s", tree_base, rel[0] ? "/" : "", rel) >= (int)sizeof(dir)) return;
+	DIR *d = opendir(dir);
+	if (!d) return;
+	struct dirent *e;
+	while ((e = readdir(d)) != NULL) {
+		if (e->d_name[0] == '.') continue;
+		char sub[1024];
+		if (snprintf(sub, sizeof(sub), "%s%s%s", rel, rel[0] ? "/" : "", e->d_name) >= (int)sizeof(sub)) continue;
+		char full[2048];
+		if (snprintf(full, sizeof(full), "%s/%s", tree_base, sub) >= (int)sizeof(full)) continue;
+		DIR *probe = opendir(full);
+		if (probe) {
+			closedir(probe);
+			if (depth < 5) tree_scan(sub, depth + 1);
+		} else {
+			tree_add(sub);
+		}
+	}
+	closedir(d);
+}
+
+static void tree_free(void)
+{
+	for (int i = 0; i < tree_count; i++) { free(tree[i].key); free(tree[i].real); }
+	free(tree);
+	tree = NULL;
+	tree_count = tree_cap = 0;
+}
+
+/* Folder mode: find scene.scn anywhere under `path` and treat its folder as the root. */
+static int load_tree(const char *path)
+{
+	if (snprintf(tree_base, sizeof(tree_base), "%s", path) >= (int)sizeof(tree_base)) return -1;
+	tree_scan("", 0);
+	int best = -1;
+	size_t best_len = 0;
+	for (int i = 0; i < tree_count; i++) {
+		size_t n = strlen(tree[i].key);
+		if (n < 9 || strcmp(tree[i].key + n - 9, "scene.scn") != 0) continue;
+		if (n != 9 && tree[i].key[n - 10] != '/') continue;
+		if (best < 0 || n < best_len) { best = i; best_len = n; }
+	}
+	if (best < 0) { tree_free(); return -1; }
+	root[0] = 0;
+	size_t rl = best_len - 9;
+	if (rl >= sizeof(root)) { tree_free(); return -1; }
+	memcpy(root, tree[best].key, rl);
+	root[rl] = 0;
+	fprintf(stderr, "data: using folder %s/%s (%d files)\n", path, root, tree_count);
+	return 0;
+}
+
 int data_open(const char *path)
 {
 	if (ends_with_zip(path)) return load_zip(path);
+	/* an unpacked copy (Steam edition) wins over a zip when both are there */
+	if (load_tree(path) == 0) return 0;
 	DIR *d = opendir(path);
 	if (!d) return -1;
 	struct dirent *e;
@@ -105,7 +188,10 @@ void data_close(void)
 {
 	free(zip);
 	zip = NULL;
+	tree_free();
 }
+
+int data_is_folder(void) { return tree != NULL; }
 
 static int fold(int c)
 {
@@ -118,11 +204,32 @@ uint8_t *data_load(const char *name, long *size)
 {
 	char want[256];
 	size_t k = 0;
-	if (!zip) return NULL;
+	if (!zip && !tree) return NULL;
 	while (name[0] == '.' && (name[1] == '/' || name[1] == '\\')) name += 2;
 	for (const char *s = root; *s && k < sizeof(want) - 1; s++) want[k++] = (char)fold(*s);
 	for (; *name && k < sizeof(want) - 1; name++) want[k++] = (char)fold((unsigned char)*name);
 	want[k] = 0;
+
+	if (tree) {
+		for (int i = 0; i < tree_count; i++) {
+			if (strcmp(tree[i].key, want) != 0) continue;
+			char full[2048];
+			if (snprintf(full, sizeof(full), "%s/%s", tree_base, tree[i].real) >= (int)sizeof(full)) return NULL;
+			FILE *f = fopen(full, "rb");
+			if (!f) return NULL;
+			fseek(f, 0, SEEK_END);
+			long n = ftell(f);
+			fseek(f, 0, SEEK_SET);
+			if (n < 0 || n > (32L << 20)) { fclose(f); return NULL; }
+			uint8_t *out = malloc((size_t)n + 1);
+			if (!out || fread(out, 1, (size_t)n, f) != (size_t)n) { free(out); fclose(f); return NULL; }
+			fclose(f);
+			out[n] = 0;
+			if (size) *size = n;
+			return out;
+		}
+		return NULL;
+	}
 
 	long p = cd_offset;
 	for (int i = 0; i < cd_count; i++) {
