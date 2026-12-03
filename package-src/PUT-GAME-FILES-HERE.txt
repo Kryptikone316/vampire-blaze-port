@@ -1,0 +1,16 @@
+VAMPIRE BLAZE - where the game's files go
+==========================================
+
+This port runs the game "Vampire Blaze" (free on Steam, app 4434310). It does not contain the game:
+you bring your own copy.
+
+1. On a PC, install the game from Steam (it is free): add "Vampire Blaze" to your library and install it.
+2. Find its install folder. Inside it there is a folder called "vampireblaze" which holds scene.scn,
+   BMP, MUSIC, ST00 ... (about 57 MB). In Steam: right-click the game > Manage > Browse local files.
+3. Copy that whole folder "vampireblaze" into THIS folder (gamedata), so that you have
+       gamedata/vampireblaze/scene.scn
+   Anywhere below gamedata works; the port looks for scene.scn.
+4. Start "Vampire Blaze" from the Ports menu.
+
+The game builds the port was made for: Steam build 22208563 (March 2026). Other builds may not run.
+Saves and settings are written into this folder.
