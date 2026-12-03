@@ -125,12 +125,13 @@ static float centre_y(const ZgGame *g, int e) { return (float)zg_geti(g, e, R_CE
 
 /* act_sleep: wake up to `most` (0: all) sleeping characters of first..last,
  * placed by `how` at or around this one, as when something is thrown */
-static void wake_sleepers(ZgGame *g, int self, int first, int last, int most, int how)
+static void wake_sleepers_if(ZgGame *g, int self, int first, int last, int most, int how, int orphans_only)
 {
 	int woken = 0;
 	for (int e = first; e <= last; e++) {
 		if (!event_ok(g, e) || zg_geti(g, e, R_STATE) != ZG_SLEEP || zg_geti(g, e, R_KIND) != ZG_KIND_CHAR)
 			continue;
+		if (orphans_only && zg_geti(g, e, R_PARENT) != 0) continue;
 		if (how >= 1 && how <= 4) {
 			int x = (int)zg_getf(g, self, R_XNPOS), y = (int)zg_getf(g, self, R_YNPOS);
 			if (how >= 3) {         /* centre on centre */
@@ -154,6 +155,11 @@ static void wake_sleepers(ZgGame *g, int self, int first, int last, int most, in
 		zg_seti(g, e, R_ACTEVT, self);
 		if (++woken == most) break;
 	}
+}
+
+static void wake_sleepers(ZgGame *g, int self, int first, int last, int most, int how)
+{
+	wake_sleepers_if(g, self, first, last, most, how, 0);
 }
 
 /* sleep_screen: gone further than `range` past the sides of the view of drawing
@@ -464,6 +470,9 @@ static void execute(ZgGame *g, int self, int op, const int32_t *arg)
 		break;
 	case 34:        /* act_sleep: events a..b, at most c, placed by d */
 		wake_sleepers(g, self, a, b, c, d);
+		break;
+	case 144:       /* act_slp_par: the same, but only events without a parent */
+		wake_sleepers_if(g, self, a, b, c, d, 1);
 		break;
 	case 59: case 65: {     /* 64way / 16way: move in direction a (or var b) at speed var d or c */
 		const int dirs = op == 59 ? 64 : 16;

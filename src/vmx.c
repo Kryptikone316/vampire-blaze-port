@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include <time.h>
 #include "trig.h"
@@ -294,6 +295,198 @@ int zg_vm_extra(ZgGame *g, int self, int op, const int32_t *arg)
 	case 70:        /* bit_l_shift: variable c = variable a << b */
 		SET(c, (float)((int)GET(a) << (b & 31)));
 		return 1;
+	case 21: case 51: {     /* arrow_move4 / arrow_move: the arrow keys set cXadd/cYadd at speed a (or var b);
+	                         * 4 ways: one axis only (left/right first); 8 ways: diagonals are scaled down */
+		const float speed = VALUE(b, a);
+		float x = 0, y = 0;
+		if (g->keys & K_RIGHT) x += speed;
+		if (g->keys & K_LEFT) x -= speed;
+		if (g->keys & K_DOWN) y += speed;
+		if (g->keys & K_UP) y -= speed;
+		if (op == 21 && x != 0) y = 0;
+		else if (op == 51 && x != 0 && y != 0) { x *= 0.70710678f; y *= 0.70710678f; }
+		zg_setf(g, self, R_XADD, x);
+		zg_setf(g, self, R_YADD, y);
+		return 1;
+	}
+	case 23: {      /* get_xor: a = b xor (var d, or number c) */
+		const int x = (int)GET(b), y = d ? (int)GET(d) : c;
+		SET(a, (float)(x ^ y));
+		return 1;
+	}
+	case 24: case 25: {     /* sar_dead / sar_sleep: cRetVal = the first event a..b in that state (0: none) */
+		const int want = op == 24 ? ZG_DEAD : ZG_SLEEP;
+		int found = 0;
+		const int last = b ? b : a;
+		for (int e = a; e <= last && !found; e++) {
+			if (!event_ok(g, e) || zg_geti(g, e, R_STATE) != want) continue;
+			if (!b && zg_geti(g, e, R_ACTEVT) != a) continue;      /* b = 0: a names the source */
+			found = e;
+		}
+		if (!b) {               /* by source: look through all of them */
+			for (int e = g->scene.charstart; e < g->scene.total && !found; e++)
+				if (zg_geti(g, e, R_STATE) == want && zg_geti(g, e, R_ACTEVT) == a) found = e;
+		}
+		zg_seti(g, self, R_RETVAL, found);
+		return 1;
+	}
+	case 46: {      /* line_move: cXadd/cYadd to go in a straight line to event a (or var c) at speed b (or var d) */
+		const int target = INDEX(c, a);
+		if (!event_ok(g, target)) return 1;
+		const float speed = VALUE(d, b);
+		const float dx = (float)zg_geti(g, target, R_CENTX) + zg_getf(g, target, R_XNPOS)
+		                 - ((float)zg_geti(g, self, R_CENTX) + zg_getf(g, self, R_XNPOS));
+		const float dy = (float)zg_geti(g, target, R_CENTY) + zg_getf(g, target, R_YNPOS)
+		                 - ((float)zg_geti(g, self, R_CENTY) + zg_getf(g, self, R_YNPOS));
+		const float len = sqrtf(dx * dx + dy * dy);
+		if (len <= speed || len < 0.0001f) {
+			zg_setf(g, self, R_XADD, dx);
+			zg_setf(g, self, R_YADD, dy);
+		} else {
+			zg_setf(g, self, R_XADD, dx / len * speed);
+			zg_setf(g, self, R_YADD, dy / len * speed);
+		}
+		return 1;
+	}
+	case 50: {      /* sar_near: cRetVal = the closest event a..b (all layers), not the one in variable c */
+		const int skip = c ? (int)GET(c) : -1;
+		int found = 0;
+		float best = 1e30f;
+		const float mx = (float)zg_geti(g, self, R_CENTX) + zg_getf(g, self, R_XNPOS);
+		const float my = (float)zg_geti(g, self, R_CENTY) + zg_getf(g, self, R_YNPOS);
+		for (int e = a; e <= b && e < g->scene.total; e++) {
+			if (e == self || e == skip || !event_ok(g, e) || zg_geti(g, e, R_STATE) != ZG_ACTIVE) continue;
+			if (zg_geti(g, e, R_KIND) != ZG_KIND_CHAR) continue;
+			const float dx = (float)zg_geti(g, e, R_CENTX) + zg_getf(g, e, R_XNPOS) - mx;
+			const float dy = (float)zg_geti(g, e, R_CENTY) + zg_getf(g, e, R_YNPOS) - my;
+			const float d2 = dx * dx + dy * dy;
+			if (d2 < best) { best = d2; found = e; }
+		}
+		zg_seti(g, self, R_RETVAL, found);
+		return 1;
+	}
+	case 58: {      /* 128angle: variable c = the way (of 128) to event a (or var b) */
+		const int target = INDEX(b, a);
+		if (!event_ok(g, target)) return 1;
+		const float dx = (float)zg_geti(g, target, R_CENTX) + zg_getf(g, target, R_XNPOS)
+		                 - ((float)zg_geti(g, self, R_CENTX) + zg_getf(g, self, R_XNPOS));
+		const float dy = (float)zg_geti(g, target, R_CENTY) + zg_getf(g, target, R_YNPOS)
+		                 - ((float)zg_geti(g, self, R_CENTY) + zg_getf(g, self, R_YNPOS));
+		SET(c, (float)zg_direction((int)dx, (int)dy, 128));
+		return 1;
+	}
+	case 75: {      /* hit_circle_act: events a..b closer than the two hit radii (cHitRan) are pushed apart;
+	                 * cRetVal = how many; each sees the other in cHitEvt. Only the pushing is done, no bounce. */
+		int hits = 0;
+		const float mx = (float)zg_geti(g, self, R_CENTX) + zg_getf(g, self, R_XNPOS);
+		const float my = (float)zg_geti(g, self, R_CENTY) + zg_getf(g, self, R_YNPOS);
+		for (int e = a; e <= b && e < g->scene.total; e++) {
+			if (e == self || !event_ok(g, e) || zg_geti(g, e, R_STATE) != ZG_ACTIVE) continue;
+			if (zg_geti(g, e, R_KIND) != ZG_KIND_CHAR) continue;
+			const float dx = (float)zg_geti(g, e, R_CENTX) + zg_getf(g, e, R_XNPOS) - mx;
+			const float dy = (float)zg_geti(g, e, R_CENTY) + zg_getf(g, e, R_YNPOS) - my;
+			const float reach = (float)(zg_geti(g, self, 0x010) + zg_geti(g, e, 0x010));
+			const float dist = sqrtf(dx * dx + dy * dy);
+			if (reach <= 0 || dist >= reach) continue;
+			hits++;
+			zg_seti(g, self, R_HITEVT, e);
+			zg_seti(g, e, R_HITEVT, self);
+			if (dist > 0.001f) {
+				const float push = (reach - dist) * 0.5f;
+				zg_setf(g, self, R_XNPOS, zg_getf(g, self, R_XNPOS) - dx / dist * push);
+				zg_setf(g, self, R_YNPOS, zg_getf(g, self, R_YNPOS) - dy / dist * push);
+			}
+		}
+		zg_seti(g, self, R_RETVAL, hits);
+		return 1;
+	}
+	case 90: {      /* 256_move: step of c (or var d) dots in direction a (or var b) of 256 (0 = up, 64 = right) */
+		const int dir = INDEX(b, a) & 255;
+		const float dist = VALUE(d, c);
+		zg_setf(g, self, R_XNPOS, zg_getf(g, self, R_XNPOS) + (float)((double)zg_dir_x(256, dir) * dist * 0.0001));
+		zg_setf(g, self, R_YNPOS, zg_getf(g, self, R_YNPOS) + (float)((double)zg_dir_y(256, dir) * dist * 0.0001));
+		return 1;
+	}
+	case 101:       /* save_replay: no replays here */
+		zg_seti(g, self, R_RETVAL, 0);
+		return 1;
+	case 111: {     /* vector_comp: add the vector (direction a or var b of 256, speed c or var d) to the one in
+	                 * cMAngle/cMSpeed, and move by the sum */
+		const int dir = INDEX(b, a) & 255;
+		const float speed = VALUE(d, c);
+		const int old = zg_geti(g, self, R_MANGLE) & 255;
+		const float old_speed = zg_getf(g, self, R_MSPEED);
+		const double x = (double)zg_dir_x(256, old) * old_speed * 0.0001 + (double)zg_dir_x(256, dir) * speed * 0.0001;
+		const double y = (double)zg_dir_y(256, old) * old_speed * 0.0001 + (double)zg_dir_y(256, dir) * speed * 0.0001;
+		zg_setf(g, self, R_XADD, (float)x);
+		zg_setf(g, self, R_YADD, (float)y);
+		zg_seti(g, self, R_MANGLE, zg_direction((int)(x * 1000), (int)(y * 1000), 256));
+		zg_setf(g, self, R_MSPEED, (float)sqrt(x * x + y * y));
+		return 1;
+	}
+	case 127: {     /* scope_callsc: b <= variable a < c: call script d, then carry on here */
+		const int x = (int)GET(a);
+		if (x >= b && x < c) {
+			const int pc = zg_geti(g, self, R_PC);
+			zg_run_script(g, self, d);
+			zg_seti(g, self, R_PC, pc);
+		}
+		return 1;
+	}
+	case 140:       /* show_text_sh: only the tutorial strip uses it; the text is not shown yet */
+		return 1;
+	case 177: {     /* active_screen: wakes this event while it is within c... of the view of drawing event a:
+	                 * range b dots; outside, c: 0 nothing, 1 kill, 2 sleep, 3 reset and sleep, for sides d (0 = all) */
+		if (!event_ok(g, a)) { zg_seti(g, self, R_RETVAL, 0); return 1; }
+		int x1 = 0, y1 = 0, x2 = SCREEN_W, y2 = SCREEN_H;
+		if (zg_geti(g, a, 0x08c)) {
+			x1 = zg_geti(g, a, R_DRAWX1); y1 = zg_geti(g, a, R_DRAWY1);
+			x2 = zg_geti(g, a, R_DRAWX2); y2 = zg_geti(g, a, R_DRAWY2);
+		}
+		const float vx = zg_getf(g, a, R_XNPOS), vy = zg_getf(g, a, R_YNPOS);
+		const float cx = (float)zg_geti(g, self, R_CENTX) + zg_getf(g, self, R_XNPOS);
+		const float cy = (float)zg_geti(g, self, R_CENTY) + zg_getf(g, self, R_YNPOS);
+		const float left = (float)(x1 - b) + vx, top = (float)(y1 - b) + vy;
+		const float right = (float)(x2 + b) + vx, bottom = (float)(y2 + b) + vy;
+		int side = 0;
+		if (cy < top) side |= 1;
+		if (cx > right) side |= 2;
+		if (cy > bottom) side |= 4;
+		if (cx < left) side |= 8;
+		if (!side) {
+			if (zg_geti(g, self, R_STATE) == ZG_SLEEP) zg_seti(g, self, R_STATE, ZG_ACTIVE);
+			zg_seti(g, self, R_RETVAL, 1);
+			return 1;
+		}
+		zg_seti(g, self, R_RETVAL, 0);
+		if ((!d || (side & d)) && c >= 1) {
+			if (c == 1) { zg_seti(g, self, R_STATE, ZG_DEAD); zg_seti(g, self, R_NOWFLG, 2); }
+			else { if (c == 3) zg_init_pos(g, self); zg_seti(g, self, R_STATE, ZG_SLEEP); }
+		}
+		return 1;
+	}
+	case 189: {     /* part_gather: particle event a gathers toward event var b (or number c) */
+		if (event_ok(g, a)) zg_seti(g, a, 0x0bc, b ? (int)GET(b) : c);
+		return 1;
+	}
+	case 194: case 195: {   /* 256_sin / 256_cos: variable a = sin/cos of (var b, or number c) of 256 */
+		const double angle = (double)INDEX(b, c) * 6.283185307179586 / 256.0;
+		SET(a, (float)(op == 194 ? sin(angle) : cos(angle)));
+		return 1;
+	}
+	case 198:       /* debug2: shows a variable while testing */
+	case 250:       /* 3d_set_colorBR: the corner colours of a 3D drawing are not used */
+		return 1;
+	case 261: {     /* cnt_goto2: like cnt_goto, the count in variable b */
+		const int n = (int)GET(a), limit = (int)GET(b);
+		if (n < limit) {
+			SET(a, (float)(n + 1));
+			JUMP(c);
+		} else if (d) {
+			JUMP(d);
+		}
+		return 1;
+	}
 	case 164:       /* get_keyinput: the key-config screen asks for any key; none is ever typed here */
 		zg_seti(g, self, R_RETVAL, 0);
 		return 1;
