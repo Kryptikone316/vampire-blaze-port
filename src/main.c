@@ -201,6 +201,47 @@ static void dump_state(const ZgGame *g, const Surface *screen, int n)
 
 #endif /* VB_DEBUG */
 
+
+/* Said on the screen (and in the log) when the game's files are not there, or are not the ones this
+ * port is made for: the player supplies them from their own Steam install, so this is the first thing
+ * a new user may see. Waits for a button (or a while), then returns. */
+static void say_on_screen(const char *const *lines, int seconds)
+{
+	if (PHL_Init() != 0) return;
+	Surface screen = { SCREEN_W, SCREEN_H, PHL_Framebuffer() };
+	const int64_t until = PHL_Now() + (int64_t)seconds * 1000000000LL;
+	int armed = 0;                  /* a button held on arrival must be let go first */
+	while (PHL_MainLoop() && PHL_Now() < until) {
+		PHL_ScanInput();
+		const int any = btnA.held || btnB.held || btnX.held || btnY.held || btnStart.held || btnSelect.held;
+		if (!any) armed = 1;
+		else if (armed) break;
+		gfx_fill(&screen, 0, 0, SCREEN_W, SCREEN_H, gfx_rgb(16, 8, 24));
+		gfx_fill(&screen, 14, 14, SCREEN_W - 28, 3, gfx_rgb(160, 30, 30));
+		int y = 34;
+		for (int i = 0; lines[i]; i++) {
+			if (lines[i][0] == '#') { zg_text(&screen, 28, y, 24, gfx_rgb(255, 200, 60), lines[i] + 1); y += 40; }
+			else if (lines[i][0] == '!') { zg_text(&screen, 28, y, 16, gfx_rgb(120, 220, 255), lines[i] + 1); y += 24; }
+			else if (!lines[i][0]) y += 12;
+			else { zg_text(&screen, 28, y, 16, gfx_rgb(225, 225, 225), lines[i]); y += 24; }
+		}
+		zg_text(&screen, 28, SCREEN_H - 40, 12, gfx_rgb(150, 150, 150), "Press any button to leave.");
+		PHL_Present();
+		PHL_SleepUntil(PHL_Now() + 33000000);
+	}
+	PHL_Deinit();
+}
+
+static void where_text(char *out, size_t size)
+{
+	char cwd[512];
+	if (getcwd(cwd, sizeof(cwd))) {
+		const char *from = strstr(cwd, "/roms/");        /* on the card: from "roms/" on */
+		snprintf(out, size, "%s/", from ? from + 1 : cwd);
+	}
+	else snprintf(out, size, "gamedata/");
+}
+
 int main(int argc, char **argv)
 {
 	static ZgGame game;
@@ -211,9 +252,42 @@ int main(int argc, char **argv)
 	setvbuf(stderr, NULL, _IOLBF, 0);
 	fprintf(stderr, "Vampire Blaze port, work in progress\n");
 	if (data_open(where) != 0) {
-		fprintf(stderr, "cannot find the game archive in %s\n", where);
+		char path[560];
+		where_text(path, sizeof(path));
+		fprintf(stderr, "cannot find the game's files in %s\n", where);
+		const char *const lines[] = {
+			"#The game's files are missing",
+			"This port runs the free Steam game",
+			"\"Vampire Blaze\" but does not contain it.",
+			"Get the game on a PC:",
+			"!  steam: Vampire Blaze (free, app 4434310)",
+			"",
+			"Then copy the game's folder \"vampireblaze\"",
+			"(the one with scene.scn in it) here:",
+			path,
+			0 };
+		say_on_screen(lines, 120);
 		return 2;
 	}
+	const DataEdition edition = data_edition();
+	if (edition == DATA_UNKNOWN || edition == DATA_NONE) {
+		char path[560];
+		where_text(path, sizeof(path));
+		fprintf(stderr, "game files in %s are not a version this port knows\n", where);
+		const char *const lines[] = {
+			"#Unknown game files",
+			"The files found are not the Steam release",
+			"of Vampire Blaze this port is made for.",
+			"",
+			"Copy the folder \"vampireblaze\" from the Steam",
+			"game (free, app 4434310) into:",
+			path,
+			0 };
+		say_on_screen(lines, 120);
+		return 2;
+	}
+	fprintf(stderr, "game files: %s\n", edition == DATA_STEAM ? "Steam release (known build)" :
+	        edition == DATA_FREEWARE ? "2007 freeware archive" : "newer or different Steam build (not tested)");
 	if (PHL_Init() != 0) return 3;
 	static ExitMenu exitmenu;
 	exitmenu_load(&exitmenu, &game);
