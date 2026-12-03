@@ -1,6 +1,7 @@
 /* The frame loop, event actions, animation and character drawing, in the order
  * zg.exe 1.6.3 does them. */
 #include "engine.h"
+#include "debug.h"
 #include "PHL.h"
 #include <math.h>
 #include "trig.h"
@@ -63,6 +64,18 @@ static int load_scene(ZgGame *g, int id)
 	int32_t (*obj)[ZG_WORDS] = malloc((size_t)next.total * ZG_RECORD);
 	if (!obj) { zg_scene_free(&next); return -1; }
 	memcpy(obj, next.rec, (size_t)next.total * ZG_RECORD);
+	/* The Steam edition keeps a character's size (dSXsize, dSYsize) as a float; the engine works with
+	 * whole dots, as in the 2007 data. Whole numbers cannot be as big as a float's bits. */
+	for (int e = 0; e < next.total; e++) {
+		for (int w = R_SXSIZ / 4; w <= R_SYSIZ / 4; w++) {
+			int32_t v = obj[e][w];
+			if (v > 65536 || v < -65536) {
+				float f;
+				memcpy(&f, &v, sizeof(f));
+				obj[e][w] = (f == f && f > -65536.0f && f < 65536.0f) ? (int32_t)f : 0;
+			}
+		}
+	}
 
 	/* characters flagged cDataCp keep their variables into the next scene
 	 * (same event id): b, i, l and f */
@@ -538,6 +551,19 @@ static void draw_map(ZgGame *g, int ev, Picture *p)
 
 /* ---------------------------------------------------------- the frame */
 
+#ifdef VB_DEBUG
+static void poswatch(ZgGame *g, const char *where, int e)
+{
+	static int watch = -2, said;
+	if (watch == -2) { const char *w = getenv("VB_POSWATCH"); watch = w ? atoi(w) : -1; }
+	if (watch < 0 || said) return;
+	float x = zg_getf(g, watch, R_XNPOS);
+	if (x > 1e8f || x < -1e8f) { said = 1; fprintf(stderr, "poswatch: step %ld after %s (event %d) xn=%g\n", g->steps, where, e, x); }
+}
+#else
+#define poswatch(g, w, e) ((void)0)
+#endif
+
 void zg_game_step(ZgGame *g, unsigned keys, Surface *dst)
 {
 	g->keys = zg_mirrored(g) ? mirrored_keys(keys) : keys;
@@ -551,6 +577,7 @@ void zg_game_step(ZgGame *g, unsigned keys, Surface *dst)
 		if (zg_geti(g, e, R_STATE) < ZG_SLEEP) continue;
 		g->current = e;
 		if (zg_geti(g, e, R_KIND) == ZG_KIND_CHAR) act(g, e);
+		poswatch(g, "char act", e);
 	}
 	/* 2. the drawing events, in id order. Positions are taken up every step,
 	 * whether or not this step's picture is shown. */
@@ -575,9 +602,11 @@ void zg_game_step(ZgGame *g, unsigned keys, Surface *dst)
 			to_turn = 0;
 		}
 		act(g, e);
+		poswatch(g, "draw act", e);
 		if (zg_geti(g, e, R_STATE) != ZG_ACTIVE) continue;
 		if (kind == ZG_KIND_CHARDRAW) draw_layer(g, e, &picture);
 		else draw_map(g, e, &picture);
+		poswatch(g, "draw", e);
 	}
 	settle(&picture);
 	if (to_turn) gfx_mirror(dst, 0, 0, dst->w, dst->h);

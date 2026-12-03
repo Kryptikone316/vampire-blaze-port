@@ -656,6 +656,19 @@ void zg_run_script(ZgGame *g, int obj, int script)
 		}
 #endif
 		if (ins[0]) execute(g, obj, ins[0], ins + 1);
+#ifdef VB_DEBUG
+		{
+			static int watch_obj = -2;
+			if (watch_obj == -2) { const char *e = getenv("VB_POSWATCH"); watch_obj = e ? atoi(e) : -1; }
+			if (watch_obj >= 0 && event_ok(g, watch_obj)) {
+				float wx = zg_getf(g, watch_obj, R_XNPOS);
+				if (wx > 1e8f || wx < -1e8f) {
+					static int said;
+					if (!said++) fprintf(stderr, "poswatch: step %ld obj %d script %d line %d op %d (%d %d %d %d) x=%g\n", (long)g->steps, obj, script, pc, ins[0], ins[1], ins[2], ins[3], ins[4], wx);
+				}
+			}
+		}
+#endif
 		pc = zg_geti(g, obj, R_PC) + 1;
 		zg_seti(g, obj, R_PC, pc);
 		if (pc >= ZG_SCRIPT_LINES) break;
