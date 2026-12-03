@@ -78,7 +78,7 @@ float zg_var_get(ZgGame *g, int obj, int var)
 	case 55: return (float)(zg_geti(g, obj, R_PARENT) + g->current); /* cParID */
 	case 92: return (float)g->fade;                                 /* sScrOut */
 	case 94: return (float)g->scene.id;                             /* sScene */
-	case 90: return 60.0f;                                          /* sFpsDat: the speed shown on the HUD */
+	case 90: return g->fps > 0 ? (float)g->fps : 60.0f;             /* sFpsDat: the speed shown on the HUD */
 	case 99: return 1.0f;                                           /* s3DFlg: the 3D drawing methods work */
 	}
 	if (var >= 660 && var <= 678 && var != 669) {

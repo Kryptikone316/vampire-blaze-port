@@ -84,6 +84,8 @@ typedef struct {
 	int trace;                      /* tools: say what is drawn */
 	long loads;                     /* scenes loaded, saves included */
 	long steps;                     /* 1/60 s since start */
+	int hide_fps;                   /* the HUD's speed counter is not drawn */
+	int fps;                        /* the speed the HUD shows (steps a second, measured by the player program); 0: 60 */
 	uint32_t rng;
 	uint32_t fx_rng;                /* for looks only: may differ with frame skipping */
 	struct ZgParticle *particles[ZG_MAX_DRAWS];     /* by drawing event */
@@ -139,6 +141,8 @@ void  zg_draw_char(ZgGame *g, int obj, Surface *dst);
 
 /* patch.c: the port's changes to the game's scripts, made to the copy in memory */
 void zg_patch_scripts(ZgGame *g);
+/* shows or hides the HUD's speed counter (its label is part of the status picture; its digits are objects) */
+void zg_set_fps_shown(ZgGame *g, int shown);
 
 /* level.c */
 int zg_level_apply(ZgGame *g);

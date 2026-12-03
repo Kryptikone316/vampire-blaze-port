@@ -50,26 +50,28 @@ static unsigned read_keys(int scene, const ZgGame *g)
 static int start_scene = 1;     /* system.ini "scene=": where to begin (debug builds only) */
 
 /* replaced whole, so it is never left half written */
-static void write_settings(int music, int sfx, int hints)
+static void write_settings(int music, int sfx, int hints, int show_fps)
 {
 	FILE *f = fopen("system.ini.new", "w");
 	if (!f) return;
-	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n# how often the weapon-panel tip has been shown\r\nweapon_tips=%d\r\n", music, sfx, hints);
+	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n# the speed counter in the HUD: 1 shown, 0 hidden\r\nshow_fps=%d\r\n# how often the weapon-panel tip has been shown\r\nweapon_tips=%d\r\n", music, sfx, show_fps, hints);
 	if (fclose(f) != 0 || rename("system.ini.new", "system.ini") != 0)
 		fprintf(stderr, "settings: could not write system.ini\n");
 }
 
-static void read_settings(int *music, int *sfx, int *hints)
+static void read_settings(int *music, int *sfx, int *hints, int *show_fps)
 {
 	char line[128];
 	*music = *sfx = 100;
 	*hints = 0;
+	*show_fps = 1;
 	FILE *f = fopen("system.ini", "r");
-	if (!f) { write_settings(*music, *sfx, *hints); return; }
+	if (!f) { write_settings(*music, *sfx, *hints, *show_fps); return; }
 	while (fgets(line, sizeof(line), f)) {
 		if (!strncmp(line, "music=", 6)) *music = atoi(line + 6);
 		else if (!strncmp(line, "sfx=", 4)) *sfx = atoi(line + 4);
 		else if (!strncmp(line, "weapon_tips=", 12)) *hints = atoi(line + 12);
+		else if (!strncmp(line, "show_fps=", 9)) *show_fps = atoi(line + 9) != 0;
 #ifdef VB_DEBUG
 		else if (!strncmp(line, "scene=", 6) && atoi(line + 6) > 0) start_scene = atoi(line + 6);
 #endif
@@ -294,11 +296,13 @@ int main(int argc, char **argv)
 	Options options;
 	memset(&options, 0, sizeof(options));
 	options.stage = 1;
-	read_settings(&options.music, &options.sfx, &options.hints_shown);
+	read_settings(&options.music, &options.sfx, &options.hints_shown, &options.show_fps);
+	zg_set_fps_shown(NULL, options.show_fps);
 #ifdef VB_DEBUG
 	if (start_scene != 1) fprintf(stderr, "settings: starting in scene %d\n", start_scene);
 #endif
 	if (zg_game_start(&game, start_scene) != 0) return 2;
+	zg_set_fps_shown(&game, options.show_fps);
 	exitmenu_load(&exitmenu, &game);       /* the game starts on the title's scene */
 	/* run from gamedata/: saves stay there, the port's translations are in
 	 * ../lang */
@@ -319,6 +323,8 @@ int main(int argc, char **argv)
 	Perf perf;
 	perf_reset(&perf, next);
 	unsigned blocked = 0;           /* keys held across a scene change */
+	int64_t fps_t0 = next;          /* the speed shown on the HUD: game steps a second, measured over a second */
+	long fps_s0 = game.steps;
 	int scene = game.scene.id;
 
 	while (PHL_MainLoop() && !game.quit) {
@@ -343,8 +349,9 @@ int main(int argc, char **argv)
 			const int was_open = options.open;
 			const int open = options_step(&options, ok);
 			if (options.changed && sound) { sound_set_music_level(options.music); sound_set_sfx_level(options.sfx); }
+			if (options.changed) zg_set_fps_shown(&game, options.show_fps);
 			if (was_open && !open && options.changed) {
-				write_settings(options.music, options.sfx, options.hints_shown);
+				write_settings(options.music, options.sfx, options.hints_shown, options.show_fps);
 				fprintf(stderr, "settings: music %d%%, effects %d%%\n", options.music, options.sfx);
 				options.changed = 0;
 			}
@@ -372,6 +379,7 @@ int main(int argc, char **argv)
 			}
 #endif
 			if (open) {
+				fps_t0 = PHL_Now(); fps_s0 = game.steps;       /* standing still is not slowness */
 				options_draw(&options, &screen);
 				PHL_Present();
 				next = slot_end;
@@ -427,7 +435,7 @@ int main(int argc, char **argv)
 				if (options.hints_shown < WEAPON_TIPS) {
 					options.hints_shown++;
 					tip_until = game.steps + 60 * 4;
-					write_settings(options.music, options.sfx, options.hints_shown);
+					write_settings(options.music, options.sfx, options.hints_shown, options.show_fps);
 				}
 			}
 			if (game.weapon_change && game.steps < tip_until)
@@ -436,6 +444,13 @@ int main(int argc, char **argv)
 				options_banner(&screen, "Tip: while a panel is being taken,", "JUMP + ATTACK together keeps your weapon.");
 		}
 
+		if (loaded) { fps_t0 = PHL_Now(); fps_s0 = game.steps; }      /* a load is not slowness */
+		else if (PHL_Now() - fps_t0 >= 1000000000LL) {
+			const int64_t now = PHL_Now();
+			int fps = (int)(((game.steps - fps_s0) * 1000000000LL + (now - fps_t0) / 2) / (now - fps_t0));
+			game.fps = fps < 1 ? 1 : fps > 60 ? 60 : fps;
+			fps_t0 = now; fps_s0 = game.steps;
+		}
 		const int64_t t1 = PHL_Now(), cpu1 = PHL_ThreadCpu();
 		PHL_Present();
 		const int64_t t2 = PHL_Now();

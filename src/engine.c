@@ -498,6 +498,7 @@ static void draw_layer(ZgGame *g, int ev, Picture *p)
 	for (int c = g->scene.charstart; c < g->scene.total; c++) {
 		if (zg_geti(g, c, R_KIND) != ZG_KIND_CHAR || zg_geti(g, c, R_STATE) != ZG_ACTIVE
 		    || zg_geti(g, c, R_LAYER) != layer) continue;
+		if (g->hide_fps && (c == 737 || c == 738) && zg_geti(g, c, R_SCRIPTID) == 164) continue;   /* the speed counter's digits */
 		zg_seti(g, c, R_XPOS, zg_geti(g, c, R_XNPOS));
 		zg_seti(g, c, R_YPOS, zg_geti(g, c, R_YNPOS));
 		zg_seti(g, c, R_ZPOS, zg_geti(g, c, R_ZNPOS));

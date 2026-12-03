@@ -34,6 +34,7 @@ int main(int argc, char **argv)
 			if (rand() % 12 == 0) keys |= K_DOWN;
 			if (rand() % 25 == 0) keys = K_B1;
 		}
+		if (getenv("HIDE")) { char *c = strdup(getenv("HIDE")); for (char *t = strtok(c, ","); t; t = strtok(NULL, ",")) zg_seti(&g, atoi(t), R_DRAWFN, ZG_DRAW_NONE); free(c); }
 		int shoot = 0;
 		if (getenv("SHOTS")) { char *c = strdup(getenv("SHOTS")); for (char *t = strtok(c, ","); t; t = strtok(NULL, ",")) if (atol(t) == i) shoot = 1; free(c); }
 		zg_game_step(&g, keys, (shoot || i % 600 == 0) ? &scr : NULL);

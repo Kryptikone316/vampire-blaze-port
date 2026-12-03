@@ -63,8 +63,39 @@ static void fix_really(Surface *s, int x0, int y0)
 	(void)FROM;
 }
 
+/* The HUD's speed counter: its word "FPS-" is part of the status picture (STATUS.PNG, 624x516), at (264,204) 32x17;
+ * the two digits are objects (events 737 and 738, drawn by script 164), skipped in engine.c. */
+enum { FPS_X = 264, FPS_Y = 152 + 52, FPS_W = 32, FPS_H = 17 };
+static int fps_hidden;
+static uint16_t fps_saved[FPS_H][FPS_W];
+static int fps_have_saved;
+
+static void fps_label(Surface *s, int hide)
+{
+	if (s->w != 624 || s->h != 516) return;
+	for (int y = 0; y < FPS_H; y++) {
+		uint16_t *row = s->px + (size_t)(FPS_Y + y) * s->w + FPS_X;
+		if (hide) {
+			if (!fps_have_saved) memcpy(fps_saved[y], row, sizeof(fps_saved[y]));
+			memset(row, 0, FPS_W * 2);              /* black is the transparent colour */
+		} else if (fps_have_saved) {
+			memcpy(row, fps_saved[y], sizeof(fps_saved[y]));
+		}
+	}
+	if (hide) fps_have_saved = 1;
+}
+
+void zg_set_fps_shown(ZgGame *g, int shown)
+{
+	fps_hidden = !shown;
+	if (!g) return;
+	g->hide_fps = !shown;
+	for (int i = 0; i < g->scene.nimages; i++) fps_label(&g->scene.image[i], !shown);
+}
+
 void zg_patch_image(const char *path, Surface *s)
 {
+	if (fps_hidden && ends_with(path, "STATUS.PNG")) fps_label(s, 1);
 	/* the Steam release has these spelled right already; only the 2007 archive needs them */
 	if (data_edition() != DATA_FREEWARE) return;
 	if (ends_with(path, "OBJECT.PNG") && s->w == 1024 && s->h == 894) {

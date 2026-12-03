@@ -4,10 +4,10 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP, ROW_BACK };
+enum { ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_FPS, ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP, ROW_BACK };
 /* the rows in order; those for testing are only there in a debug build (debug.h) */
 static const int rows[] = {
-	ROW_HELP, ROW_MUSIC, ROW_SFX,
+	ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_FPS,
 #ifdef VB_DEBUG
 	ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP,
 #endif
@@ -44,6 +44,7 @@ int options_step(Options *o, unsigned keys)
 	const int row = rows[o->row];
 	if (step) {
 		if (row == ROW_MUSIC) { o->music += 10 * step; o->music = o->music < 0 ? 0 : o->music > 100 ? 100 : o->music; o->changed = 1; }
+		if (row == ROW_FPS) { o->show_fps = !o->show_fps; o->changed = 1; }
 		if (row == ROW_SFX) { o->sfx += 10 * step; o->sfx = o->sfx < 0 ? 0 : o->sfx > 100 ? 100 : o->sfx; o->changed = 1; }
 #ifdef VB_DEBUG
 		if (row == ROW_STAGE) o->stage = (o->stage - 1 + step + OPT_STAGES) % OPT_STAGES + 1;
@@ -52,6 +53,7 @@ int options_step(Options *o, unsigned keys)
 	}
 	if (pressed & OPT_OK) {
 		if (row == ROW_HELP) o->help = 1;
+		else if (row == ROW_FPS) { o->show_fps = !o->show_fps; o->changed = 1; }
 		else if (row == ROW_BACK) { o->open = 0; }
 #ifdef VB_DEBUG
 		else if (row == ROW_GO) { o->go_stage = o->stage; o->open = 0; }
@@ -136,6 +138,7 @@ void options_draw(const Options *o, Surface *dst)
 		case ROW_HELP:  snprintf(line, sizeof(line), "How to play  >"); break;
 		case ROW_MUSIC: snprintf(line, sizeof(line), "Music volume    < %3d%% >", o->music); break;
 		case ROW_SFX:   snprintf(line, sizeof(line), "Effects volume  < %3d%% >", o->sfx); break;
+		case ROW_FPS:   snprintf(line, sizeof(line), "Speed counter   < %s >", o->show_fps ? "on" : "off"); break;
 #ifdef VB_DEBUG
 		case ROW_WEAPON: snprintf(line, sizeof(line), "Weapon  < %s >", weapon_names[o->weapon]); break;
 		case ROW_STAGE: snprintf(line, sizeof(line), "Stage  < %s >", stage_names[o->stage]); break;

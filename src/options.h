@@ -9,6 +9,7 @@
 typedef struct {
 	int open, row;
 	int music, sfx;         /* 0..100 */
+	int show_fps;           /* 1: the HUD's speed counter is shown */
 	int weapon, weapon_set; /* debug: the weapon (the game's g11: none, dagger, crossbow, chain, axe, gun) and that it was just chosen */
 	int stage;              /* the stage "Go to" offers: 1..8, 9 tutorial */
 	int changed;            /* settings to be saved */
