@@ -402,6 +402,14 @@ int main(int argc, char **argv)
 			key_history[key_steps++ % KEY_HISTORY] = for_game;
 #endif
 			const long loads = game.loads;
+#ifdef VB_DEBUG
+			/* debug: invulnerable. Health stays full while the hero is alive (a fall into a pit still costs a life, as
+			 * in the game), and lives are kept at three so that it never ends in game over. */
+			if (options.invuln && ((game.scene.id >= 3 && game.scene.id <= 15) || game.scene.id == 24)) {
+				if (game.global[8] > 0) game.global[8] = 16;
+				if (game.global[3] < 3) game.global[3] = 3;
+			}
+#endif
 			zg_game_step(&game, for_game, s == STEPS_PER_PICTURE - 1 ? &screen : NULL);
 #ifdef VB_DEBUG
 			/* what happens while playing, in the log: keys, score (g7), health (g8), lives (g3), weapon (g11);

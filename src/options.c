@@ -4,12 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_FPS, ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP, ROW_BACK };
+enum { ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_FPS, ROW_INVULN, ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP, ROW_BACK };
 /* the rows in order; those for testing are only there in a debug build (debug.h) */
 static const int rows[] = {
 	ROW_HELP, ROW_MUSIC, ROW_SFX, ROW_FPS,
 #ifdef VB_DEBUG
-	ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP,
+	ROW_INVULN, ROW_WEAPON, ROW_STAGE, ROW_GO, ROW_DUMP,
 #endif
 	ROW_BACK };
 #define ROWS ((int)(sizeof(rows) / sizeof(rows[0])))
@@ -47,6 +47,7 @@ int options_step(Options *o, unsigned keys)
 		if (row == ROW_FPS) { o->show_fps = !o->show_fps; o->changed = 1; }
 		if (row == ROW_SFX) { o->sfx += 10 * step; o->sfx = o->sfx < 0 ? 0 : o->sfx > 100 ? 100 : o->sfx; o->changed = 1; }
 #ifdef VB_DEBUG
+		if (row == ROW_INVULN) o->invuln = !o->invuln;
 		if (row == ROW_STAGE) o->stage = (o->stage - 1 + step + OPT_STAGES) % OPT_STAGES + 1;
 		if (row == ROW_WEAPON) { o->weapon = (o->weapon + step + OPT_WEAPONS) % OPT_WEAPONS; o->weapon_set = 1; }
 #endif
@@ -58,6 +59,7 @@ int options_step(Options *o, unsigned keys)
 #ifdef VB_DEBUG
 		else if (row == ROW_GO) { o->go_stage = o->stage; o->open = 0; }
 		else if (row == ROW_DUMP) { o->want_dump = 1; }
+		else if (row == ROW_INVULN) o->invuln = !o->invuln;
 		else if (row == ROW_STAGE) o->stage = o->stage % OPT_STAGES + 1;
 		else if (row == ROW_WEAPON) { o->weapon = (o->weapon + 1) % OPT_WEAPONS; o->weapon_set = 1; }
 #endif
@@ -140,6 +142,7 @@ void options_draw(const Options *o, Surface *dst)
 		case ROW_SFX:   snprintf(line, sizeof(line), "Effects volume  < %3d%% >", o->sfx); break;
 		case ROW_FPS:   snprintf(line, sizeof(line), "Speed counter   < %s >", o->show_fps ? "on" : "off"); break;
 #ifdef VB_DEBUG
+		case ROW_INVULN: snprintf(line, sizeof(line), "Invulnerable  < %s >", o->invuln ? "on" : "off"); break;
 		case ROW_WEAPON: snprintf(line, sizeof(line), "Weapon  < %s >", weapon_names[o->weapon]); break;
 		case ROW_STAGE: snprintf(line, sizeof(line), "Stage  < %s >", stage_names[o->stage]); break;
 		case ROW_GO:    snprintf(line, sizeof(line), "Go to that stage now"); break;
