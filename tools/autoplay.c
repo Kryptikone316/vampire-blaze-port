@@ -124,7 +124,7 @@ int main(int argc, char **argv)
 	int problems = 0;
 	for (int stage = first; stage <= last; stage++) {
 		printf("stage %d:\n", stage);
-		for (int blk = 1; blk <= blocks; blk++) problems += play_block(&g, stage, blk, limit, &scr);
+		for (int blk = getenv("AP_FIRSTBLOCK") ? atoi(getenv("AP_FIRSTBLOCK")) : 1; blk <= blocks; blk++) problems += play_block(&g, stage, blk, limit, &scr);
 	}
 	printf("done: %d problems\n", problems);
 	return problems ? 1 : 0;
