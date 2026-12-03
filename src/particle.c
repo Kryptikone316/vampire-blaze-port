@@ -59,6 +59,14 @@ static int total_of(const ZgGame *g, int ev)
 	return n < 0 ? 0 : n > MAX_PARTICLES ? MAX_PARTICLES : n;
 }
 
+/* the size of the particle array of drawing event ev, in bytes (0: none), for tools that save the whole state */
+size_t zg_particles_bytes(const ZgGame *g, int ev)
+{
+	if (ev < 0 || ev >= ZG_MAX_DRAWS || !g->particles[ev]) return 0;
+	const int n = total_of(g, ev);
+	return (n ? (size_t)n : 1) * sizeof(struct ZgParticle);
+}
+
 void zg_particles_stop(ZgGame *g)
 {
 	for (int i = 0; i < ZG_MAX_DRAWS; i++) {

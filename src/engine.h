@@ -4,6 +4,7 @@
 #define ENGINE_H
 
 #include <stdint.h>
+#include <stddef.h>
 #include "gfx.h"
 #include "zg.h"
 
@@ -146,6 +147,7 @@ void zg_set_fps_shown(ZgGame *g, int shown);
 /* the tutorial's words, redrawn into its picture (tutorial_text.c) */
 void zg_tutorial_text(Surface *s);
 int zg_tutorial_text_widest(int box);
+size_t zg_particles_bytes(const ZgGame *g, int ev);
 
 /* level.c */
 int zg_level_apply(ZgGame *g);
