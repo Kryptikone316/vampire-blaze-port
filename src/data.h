@@ -13,6 +13,16 @@ void data_close(void);
 /* 1 when the data came from an unpacked folder (a player-supplied Steam copy), 0 for the zip. */
 int data_is_folder(void);
 
+/* Which edition the data is, judged from scene.scn (size and FNV-1a hash of its bytes). */
+typedef enum {
+	DATA_NONE,              /* nothing opened */
+	DATA_STEAM,             /* the Steam release, build 22208563 (March 2026): what the port is made for */
+	DATA_STEAM_OTHER,       /* looks like a newer or different Steam build: may or may not run */
+	DATA_FREEWARE,          /* the 2007 freeware archive: runs, with the old repairs applied */
+	DATA_UNKNOWN            /* something else with a scene.scn */
+} DataEdition;
+DataEdition data_edition(void);
+
 /* A file inside the game folder, e.g. "pct/map.png" or ".\\STAGE1\\STAGE1.MAP":
  * case and slash direction do not matter. Returns malloc'd bytes or NULL. */
 uint8_t *data_load(const char *name, long *size);

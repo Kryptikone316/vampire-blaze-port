@@ -193,6 +193,25 @@ void data_close(void)
 
 int data_is_folder(void) { return tree != NULL; }
 
+DataEdition data_edition(void)
+{
+	static DataEdition known = DATA_NONE;
+	static int done;
+	if (done) return known;
+	long n;
+	uint8_t *scn = data_load("scene.scn", &n);
+	if (!scn) return DATA_NONE;
+	uint32_t h = 0x811c9dc5u;
+	for (long i = 0; i < n; i++) h = (h ^ scn[i]) * 0x01000193u;
+	free(scn);
+	if (n == 165380 && h == 0x3d7f92ddu) known = DATA_STEAM;
+	else if (n == 102820 && h == 0xf28af46eu) known = DATA_FREEWARE;
+	else if (n > 130000) known = DATA_STEAM_OTHER;      /* the Steam scene list is longer than the 2007 one */
+	else known = DATA_UNKNOWN;
+	done = 1;
+	return known;
+}
+
 static int fold(int c)
 {
 	if (c == '\\') return '/';

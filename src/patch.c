@@ -1,6 +1,7 @@
 /* Small repairs to the game's pictures, made once when they are loaded. Only what the original gets
  * wrong or what a language needs; nothing is added to the game's files. */
 #include "engine.h"
+#include "data.h"
 
 #include <string.h>
 
@@ -64,6 +65,8 @@ static void fix_really(Surface *s, int x0, int y0)
 
 void zg_patch_image(const char *path, Surface *s)
 {
+	/* the Steam release has these spelled right already; only the 2007 archive needs them */
+	if (data_edition() != DATA_FREEWARE) return;
 	if (ends_with(path, "OBJECT.PNG") && s->w == 1024 && s->h == 894) {
 		fix_really(s, 81, 722);
 		fix_really(s, 849, 594);
