@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <time.h>
 #include "PHL.h"
 #include "data.h"
@@ -38,7 +39,7 @@ static long tl_len, tl_cap;
 static void world_step(ZgGame *g, unsigned keys, int record)
 {
 	if (stage_scene(g->scene.id)) {
-		g->global[8] = 16;
+		if (g->global[8] > 0) g->global[8] = 16;     /* not while dying: a fall into a pit must still end in a respawn */
 		if (g->global[3] < 3) g->global[3] = 3;
 		if (g->global[6] < 120) g->global[6] = 200;
 	}
@@ -133,9 +134,19 @@ static void snap_put(ZgGame *g, const Snap *s)
 }
 
 /* ---------------------------------------------------------------- the archive */
-typedef struct { unsigned char mv, dur; } Macro;
-typedef struct { unsigned key; Snap *snap; int parent; Macro m[3]; int nm; int visits, block; long depth; } Cell;
+typedef struct { unsigned short mv; unsigned char dur; } Macro;
+typedef struct { unsigned key; Snap *snap; int parent; Macro m[3]; int nm; int visits, block; long depth; float near_warp; } Cell;
 static Cell *cells; static int ncells, cells_cap;
+static float warp_x[64], warp_y[64]; static int warp_id[64], nwarps;      /* the stage's doors and stair tops (scripts 172, 173, 174): where the way on is */
+
+static void find_warps(ZgGame *g)
+{
+	nwarps = 0;
+	for (int e = g->scene.charstart; e < g->scene.total && nwarps < 64; e++) {
+		const int sid = zg_geti(g, e, R_SCRIPTID);
+		if (zg_geti(g, e, R_KIND) == ZG_KIND_CHAR && (sid == 172 || sid == 173 || sid == 174)) { warp_x[nwarps] = zg_getf(g, e, R_XNPOS); warp_y[nwarps] = zg_getf(g, e, R_YNPOS); warp_id[nwarps] = e; nwarps++; }
+	}
+}
 static int *table; static int table_size;
 
 static unsigned cell_key(ZgGame *g)
@@ -169,6 +180,7 @@ static int archive_add(ZgGame *g, unsigned key, int parent, const Macro *m, int 
 	Cell *c = &cells[ncells];
 	c->key = key; c->snap = snap_take(g); c->parent = parent; c->nm = nm; for (int i = 0; i < nm; i++) c->m[i] = m[i]; c->visits = 0; c->block = g->global[31];
 	c->depth = 0;
+	{ const int hh = hero_id(g); const float hx = zg_getf(g, hh, R_XNPOS), hy = zg_getf(g, hh, R_YNPOS); float best = 1e9f; for (int i = 0; i < nwarps; i++) { if (zg_geti(g, warp_id[i], R_STATE) == ZG_ACTIVE) continue; const float dx = warp_x[i] - hx, dy = warp_y[i] - hy; const float d = sqrtf(dx * dx + dy * dy); if (d < best) best = d; } c->near_warp = best; }
 	table[-1 - slot] = ncells;
 	return ncells++;
 }
@@ -176,10 +188,49 @@ static int archive_add(ZgGame *g, unsigned key, int parent, const Macro *m, int 
 /* ---------------------------------------------------------------- one stage */
 static const unsigned moves[] = {
 	K_RIGHT, K_LEFT, K_UP, K_DOWN, K_RIGHT | K_B4, K_LEFT | K_B4, K_B4, K_UP | K_RIGHT, K_UP | K_LEFT, K_DOWN | K_RIGHT, K_RIGHT | K_B3, K_B3, K_UP | K_B3,
-	K_RIGHT | K_B4 | K_B3, K_UP | K_B4, 0
+	K_RIGHT | K_B4 | K_B3, K_UP | K_B4, 0,
+	K_DOWN | K_B4, K_DOWN | K_B4 | K_RIGHT, K_DOWN | K_B4 | K_LEFT, K_DOWN | K_LEFT, K_DOWN | K_B3, K_LEFT | K_B3, K_UP | K_B4 | K_RIGHT
 };
-enum { NMOVES = sizeof(moves) / sizeof(moves[0]) };
+enum { NPLAIN = sizeof(moves) / sizeof(moves[0]) };
 static const unsigned char durs[] = { 6, 12, 20, 32, 48 };
+enum { CHASE = 0x100, CHASE_JUMP = 0x101, CHASE_JUMP_ONLY = 0x102, CHASE_UP = 0x103, RUN_UP_R = 0x104, RUN_UP_L = 0x105, RUN_DOWN_R = 0x106, RUN_DOWN_L = 0x107, NSPECIAL = 8 };
+
+/* the keys of a special move now: toward the nearest object that is not the hero's own and hit it */
+static unsigned special_keys(ZgGame *g, unsigned mv, int step)
+{
+	const int h = hero_id(g);
+	if (mv >= RUN_UP_R) {
+		/* walk the way until blocked (x unchanged for 8 steps), then hold up or down for the rest */
+		static float lastx; static int still, phase;
+		if (step == 0) { lastx = -1e9f; still = 0; phase = 0; }
+		const float x = zg_getf(g, h, R_XNPOS);
+		const int right = mv == RUN_UP_R || mv == RUN_DOWN_R;
+		if (!phase) {
+			if (x == lastx) still++; else still = 0;
+			lastx = x;
+			if (still >= 8) phase = 1;
+			return right ? K_RIGHT : K_LEFT;
+		}
+		return (mv == RUN_UP_R || mv == RUN_UP_L) ? K_UP : K_DOWN;
+	}
+	const float hx = zg_getf(g, h, R_XNPOS), hy = zg_getf(g, h, R_YNPOS);
+	float best = 1e9f; int bx = 0, by = 0, found = 0;
+	for (int e = g->scene.charstart; e < g->scene.total; e++) {
+		if (e == h || zg_geti(g, e, R_STATE) != ZG_ACTIVE || zg_geti(g, e, R_KIND) != ZG_KIND_CHAR) continue;
+		if (zg_geti(g, e, 0x13c) == 0 && zg_geti(g, e, 0x140) == 0) continue;     /* nothing to hit */
+		const float dx = zg_getf(g, e, R_XNPOS) - hx, dy = zg_getf(g, e, R_YNPOS) - hy;
+		const float d = dx * dx + dy * dy;
+		if (d < 24 * 24 || d > 500.0f * 500.0f) continue;                                 /* the hero's own boxes, and far things */
+		if (d < best) { best = d; bx = dx > 0 ? 1 : -1; by = dy < -40 ? -1 : dy > 40 ? 1 : 0; found = 1; }
+	}
+	unsigned k = 0;
+	if (found) k |= bx > 0 ? K_RIGHT : K_LEFT;
+	else k |= K_RIGHT;
+	if (mv == CHASE || mv == CHASE_JUMP || mv == CHASE_UP) k |= ((step / 4) % 2 == 0) ? K_B3 : 0;
+	if (mv == CHASE_JUMP || mv == CHASE_JUMP_ONLY) k |= ((step / 24) % 2 == 0) ? K_B4 : 0;
+	if (mv == CHASE_UP || (found && by < 0 && mv == CHASE)) k |= K_UP;
+	return k;
+}
 
 /* the cells from the root to cell c, in order */
 static int path_of(int c, int *out)
@@ -194,7 +245,7 @@ static int path_of(int c, int *out)
 static int run_macro(ZgGame *g, unsigned mv, int dur, int record, int scene, int *used)
 {
 	for (int s = 0; s < dur; s++) {
-		unsigned keys = mv;
+		unsigned keys = mv >= CHASE ? special_keys(g, mv, s) : mv;
 		if (g->b1_polled && g->steps - g->b1_polled <= 6 && (s / 3) % 2 == 0) keys = K_B1;
 		world_step(g, keys, record);
 		if (used) (*used)++;
@@ -212,6 +263,7 @@ static int explore_stage(ZgGame *g, int stage, long max_macros, int *best_block,
 	base = realloc(base, (size_t)all_words * 4);
 	scratch = realloc(scratch, (size_t)all_words * 4);
 	*best_block = g->global[31];
+	find_warps(g);
 	for (;;) {
 		gather(g, base);
 		archive_reset();
@@ -225,7 +277,7 @@ static int explore_stage(ZgGame *g, int stage, long max_macros, int *best_block,
 			int pick = -1; double best = -1;
 			for (int tries = 0; tries < 24; tries++) {
 				const int i = (int)(rnd() % (unsigned)ncells);
-				const double w = (1.0 / (1.0 + cells[i].visits)) * (0.5 + (rnd() % 100) / 100.0);
+				const double w = (1.0 / (1.0 + cells[i].visits)) * (0.5 + (rnd() % 100) / 100.0) * (1.0 + 3.0 * 300.0 / (300.0 + cells[i].near_warp));
 				if (w > best) { best = w; pick = i; }
 			}
 			cells[pick].visits++;
@@ -233,9 +285,11 @@ static int explore_stage(ZgGame *g, int stage, long max_macros, int *best_block,
 			Macro chain[3]; int nchain = 0, parent = pick, from = 0;
 			const int want = 1 + (int)(rnd() % 3);
 			for (int m = 0; m < want && !done; m++) {
-				const unsigned mv = moves[rnd() % NMOVES];
-				const unsigned char dur = durs[rnd() % (sizeof(durs) / sizeof(durs[0]))];
-				chain[nchain].mv = (unsigned char)mv; chain[nchain].dur = dur; nchain++;
+				const unsigned r = rnd() % (NPLAIN + 12);
+				const unsigned mv = r < NPLAIN ? moves[r] : CHASE + (r - NPLAIN) % NSPECIAL;
+				static const unsigned char long_durs[] = { 90, 140, 200, 250 };
+				const unsigned char dur = mv >= RUN_UP_R ? long_durs[rnd() % 4] : durs[rnd() % (sizeof(durs) / sizeof(durs[0]))];
+				chain[nchain].mv = (unsigned short)mv; chain[nchain].dur = dur; nchain++;
 				const int left = run_macro(g, mv, dur, 0, scene, (int *)sim_steps);
 				macros++;
 				if (left) { done = 1; break; }
@@ -266,6 +320,88 @@ static int explore_stage(ZgGame *g, int stage, long max_macros, int *best_block,
 			float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
 			for (int i = 0; i < ncells; i++) { unsigned k = cells[i].key; float cx = (float)((int)(k & 0x3ff) - 64) * 32, cy = (float)((int)((k >> 10) & 0x7ff) - 64) * 32; if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy; }
 			printf("  stuck in block %d after %ld macros, %d cells, x %.0f..%.0f y %.0f..%.0f\n", block, macros, ncells, x0, x1, y0, y1);
+			if (getenv("NAV_NEAR")) {
+				for (int w = 0; w < nwarps; w++) {
+					float best = 1e9f; int bi = -1;
+					for (int i = 0; i < ncells; i++) {
+						snap_put(g, cells[i].snap);
+						const int hh = hero_id(g);
+						const float dx = warp_x[w] - zg_getf(g, hh, R_XNPOS), dy = warp_y[w] - zg_getf(g, hh, R_YNPOS);
+						const float d = sqrtf(dx * dx + dy * dy);
+						if (d < best) { best = d; bi = i; }
+					}
+					printf("    warp %d (script %d) at %.0f,%.0f: nearest hero cell %.0f px away\n", warp_id[w], zg_geti(g, warp_id[w], R_SCRIPTID), warp_x[w], warp_y[w], best);
+					(void)bi;
+				}
+			}
+			if (getenv("NAV_CLOSEST")) {
+				int ci = 0;
+				for (int i = 1; i < ncells; i++) if (cells[i].near_warp < cells[ci].near_warp) ci = i;
+				snap_put(g, cells[ci].snap);
+				static uint16_t px2[SCREEN_W * SCREEN_H]; Surface scr2 = { SCREEN_W, SCREEN_H, px2 };
+				zg_game_step(g, 0, &scr2);
+				printf("    closest to a warp object: cell %d, %.0f px away, hero %.0f,%.0f\n", ci, cells[ci].near_warp, zg_getf(g, hero_id(g), R_XNPOS), zg_getf(g, hero_id(g), R_YNPOS));
+				char name[300]; snprintf(name, sizeof(name), "%s/closest_%d_%d.ppm", getenv("NAV_CLOSEST"), stage, block);
+				FILE *f = fopen(name, "wb"); fprintf(f, "P6\n%d %d\n255\n", SCREEN_W, SCREEN_H);
+				for (int q = 0; q < SCREEN_W * SCREEN_H; q++) { unsigned v = px2[q]; fputc((v >> 11) << 3, f); fputc(((v >> 5) & 63) << 2, f); fputc((v & 31) << 3, f); }
+				fclose(f);
+			}
+			if (getenv("NAV_WARPS")) {
+				snap_put(g, cells[0].snap);
+				for (int e = g->scene.charstart; e < g->scene.total; e++) {
+					const int sid = zg_geti(g, e, R_SCRIPTID);
+					if (sid == 172 || sid == 173 || sid == 174 || sid == 163)
+						printf("    warp object %d script %d state %d at %.0f,%.0f init %d,%d\n", e, sid, zg_geti(g, e, R_STATE), zg_getf(g, e, R_XNPOS), zg_getf(g, e, R_YNPOS), zg_geti(g, e, R_INITX), zg_geti(g, e, R_INITY));
+				}
+			}
+			if (getenv("NAV_STAIRS")) {
+				int on = 0, hist[8] = { 0 };
+				for (int i = 0; i < ncells; i++) {
+					snap_put(g, cells[i].snap);
+					const int b = zg_geti(g, hero_id(g), R_B + 41 * 4);
+					if (b >= 0 && b < 8) hist[b]++;
+					if (b == 2) { on++; if (on <= 6) printf("    on stairs: hero %.0f,%.0f\n", zg_getf(g, hero_id(g), R_XNPOS), zg_getf(g, hero_id(g), R_YNPOS)); }
+				}
+				printf("    hero b41 values over the cells: 0:%d 1:%d 2:%d 3:%d 4:%d\n", hist[0], hist[1], hist[2], hist[3], hist[4]);
+			}
+			if (getenv("NAV_MAPDUMP")) {
+				/* the obstacle map (map event 13 here), solid tiles grey, the places the bot has been in this block red */
+				TileMap *m = zg_event_map(g, 13);
+				if (m) {
+					const int sc = 3;
+					unsigned char *img = calloc((size_t)m->w * sc * m->h * sc, 3);
+					for (int ty = 0; ty < m->h; ty++) for (int tx = 0; tx < m->w; tx++) {
+						const int id = m->cells[ty * m->w + tx];
+						const int solid = id != 0 && m->tiles[id].kind != 0;
+						for (int yy = 0; yy < sc; yy++) for (int xx = 0; xx < sc; xx++) {
+							unsigned char *p = img + (((size_t)(ty * sc + yy)) * m->w * sc + tx * sc + xx) * 3;
+							p[0] = p[1] = p[2] = solid ? 150 : (id ? 60 : 20);
+						}
+					}
+					for (int i = 0; i < ncells; i++) {
+						const unsigned k = cells[i].key; const int cx = (int)(k & 0x3ff) - 64, cy = (int)((k >> 10) & 0x7ff) - 64;
+						if (cx < 0 || cy < 0 || cx >= m->w || cy >= m->h) continue;
+						unsigned char *p = img + (((size_t)(cy * sc + 1)) * m->w * sc + cx * sc + 1) * 3; p[0] = 255; p[1] = 40; p[2] = 40;
+					}
+					char name[300]; snprintf(name, sizeof(name), "%s/map_%d_%d.ppm", getenv("NAV_MAPDUMP"), stage, block);
+					FILE *f = fopen(name, "wb"); fprintf(f, "P6\n%d %d\n255\n", m->w * sc, m->h * sc); fwrite(img, 3, (size_t)m->w * sc * m->h * sc, f); fclose(f);
+					free(img);
+					printf("    map %dx%d tiles written to %s\n", m->w, m->h, name);
+				}
+			}
+			if (getenv("NAV_DUMP")) {
+				static uint16_t px[SCREEN_W * SCREEN_H]; Surface scr = { SCREEN_W, SCREEN_H, px };
+				for (int k = 0; k < 8; k++) {
+					const int ci = k == 0 ? 0 : (int)(rnd() % (unsigned)ncells);
+					snap_put(g, cells[ci].snap);
+					zg_game_step(g, 0, &scr);
+					char name[300]; snprintf(name, sizeof(name), "%s/stuck_%d_%d_%d.ppm", getenv("NAV_DUMP"), stage, block, k);
+					FILE *f = fopen(name, "wb"); fprintf(f, "P6\n%d %d\n255\n", SCREEN_W, SCREEN_H);
+					for (int q = 0; q < SCREEN_W * SCREEN_H; q++) { unsigned v = px[q]; fputc((v >> 11) << 3, f); fputc(((v >> 5) & 63) << 2, f); fputc((v & 31) << 3, f); }
+					fclose(f);
+					printf("    cell %d: hero %.0f,%.0f block %d\n", ci, zg_getf(g, hero_id(g), R_XNPOS), zg_getf(g, hero_id(g), R_YNPOS), g->global[31]);
+				}
+			}
 			return 0;
 		}
 	}
@@ -315,9 +451,61 @@ static int replay(const char *data, const char *file)
 	return g.scene.id == 25 ? 0 : 1;
 }
 
+/* navigator <data> --stairprobe <stage> <block> <step>: hero put on every <step>th x of the floor he starts on, Up pressed:
+ * where does he get on a staircase (hero var b41 == 2)? */
+static int stairprobe(const char *data, int stage, int blk, int xstep)
+{
+	static ZgGame g;
+	if (data_open(data) || zg_game_start(&g, 1)) return 2;
+	g.save_dir = "build-host/sk/h";
+	title(&g, 0);
+	g.global[26] = stage; g.global[8] = 16; g.global[9] = 5; g.global[27] = 0; g.global[3] = 3;
+	zg_change_scene(&g, stage + 2);
+	for (int i = 0; i < 700; i++) { g.global[31] = blk; world_step(&g, 0, 0); }
+	words = (long)g.scene.total * ZG_WORDS; all_words = count_words(&g);
+	base = realloc(base, (size_t)all_words * 4); scratch = realloc(scratch, (size_t)all_words * 4);
+	gather(&g, base);
+	Snap *s0 = snap_take(&g);
+	const int h = hero_id(&g);
+	const float y0 = zg_getf(&g, h, R_YNPOS);
+	printf("start hero %.0f,%.0f (block %d); trying Up from every %d px\n", zg_getf(&g, h, R_XNPOS), y0, blk, xstep);
+	int run = 0, start = 0;
+	for (int x = 0; x < 3200; x += xstep) {
+		snap_put(&g, s0);
+		zg_setf(&g, h, R_XNPOS, (float)x); zg_setf(&g, h, R_XPOS, (float)x);
+		for (int i = 0; i < 15; i++) world_step(&g, 0, 0);
+		int got = 0; const float yy = zg_getf(&g, h, R_YNPOS);
+		for (int i = 0; i < 40; i++) { world_step(&g, K_UP, 0); if (zg_geti(&g, h, R_B + 41 * 4) == 2) { got = 1; break; } }
+		if (got && !run) { run = 1; start = x; }
+		if (!got && run) { printf("  Up gets on stairs from x %d..%d (floor y %.0f)\n", start, x - xstep, yy); run = 0; }
+	}
+	return 0;
+}
+
+/* navigator <data> --warptest <stage> <block> <x> <y> <object>: hero put at x,y with checkpoint block `block`: what becomes of the object, the block, the hero */
+static int warptest(const char *data, int stage, int blk, int x, int y, int obj)
+{
+	static ZgGame g;
+	if (data_open(data) || zg_game_start(&g, 1)) return 2;
+	g.save_dir = "build-host/sk/h";
+	title(&g, 0);
+	g.global[26] = stage; g.global[8] = 16; g.global[9] = 5; g.global[27] = 0; g.global[3] = 3;
+	zg_change_scene(&g, stage + 2);
+	for (int i = 0; i < 700; i++) { g.global[31] = blk; world_step(&g, 0, 0); }
+	const int h = hero_id(&g);
+	zg_setf(&g, h, R_XNPOS, (float)x); zg_setf(&g, h, R_XPOS, (float)x); zg_setf(&g, h, R_YNPOS, (float)y); zg_setf(&g, h, R_YPOS, (float)y);
+	for (int i = 0; i < 120; i++) {
+		world_step(&g, 0, 0);
+		if (i % 10 == 0) printf("  step %3d: hero %.0f,%.0f b41=%d  object %d state %d at %.0f,%.0f  g31=%d\n", i, zg_getf(&g, h, R_XNPOS), zg_getf(&g, h, R_YNPOS), zg_geti(&g, h, R_B + 41 * 4), obj, zg_geti(&g, obj, R_STATE), zg_getf(&g, obj, R_XNPOS), zg_getf(&g, obj, R_YNPOS), g.global[31]);
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	static ZgGame g;
+	if (argc >= 8 && !strcmp(argv[2], "--warptest")) return warptest(argv[1], atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoi(argv[7]));
+	if (argc >= 6 && !strcmp(argv[2], "--stairprobe")) return stairprobe(argv[1], atoi(argv[3]), atoi(argv[4]), atoi(argv[5]));
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	if (argc >= 4 && !strcmp(argv[2], "--replay")) return replay(argv[1], argv[3]);
 	if (argc < 5) { fprintf(stderr, "usage: navigator <data> <character> <replay out> <seed> [first] [last] [macros]\n"); return 2; }
