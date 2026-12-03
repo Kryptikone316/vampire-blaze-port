@@ -1,9 +1,11 @@
 #include "exitmenu.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { TITLE_SCENE = 1, MENU_OBJ = 76, MENU_X = 64, MENU_Y = 229, MENU_Y_ORIGINAL = 243, CELL_W = 192, CELL_H = 30, PITCH = 12 };
-enum { SHEET_W = 768, SHEET_H = 2345, SHEET_MENU_Y = 240 };
+enum { SHEET_W = 768, SHEET_H = 2345, SHEET_H_STEAM = 2420, SHEET_MENU_Y = 240 };
 
 /* the sheet holds the menu in four frames, 192 wide, each with one line lit; the line at row r of
  * frame f is at (192 f, 240 + 30 r) */
@@ -78,7 +80,7 @@ void exitmenu_load(ExitMenu *m, ZgGame *g)
 	m->sound = -1;
 	if (g->scene.id != TITLE_SCENE || g->scene.nimages < 1) return;
 	const Surface *sheet = &g->scene.image[0];
-	if (sheet->w != SHEET_W || sheet->h != SHEET_H || MENU_OBJ >= g->scene.total) return;
+	if (sheet->w != SHEET_W || (sheet->h != SHEET_H && sheet->h != SHEET_H_STEAM) || MENU_OBJ >= g->scene.total) return;
 	build_lines(sheet, m->grey, m->orange);
 	/* the four old lines with none lit: line r from a frame where it is grey */
 	for (int r = 0; r < 4; r++) {
@@ -103,6 +105,7 @@ int exitmenu_step(ExitMenu *m, ZgGame *g, unsigned *keys)
 	int visible, cursor, chosen;
 	active_menu(g, &visible, &cursor, &chosen);
 	const unsigned raw = *keys, pressed = raw & ~m->held;
+	if (getenv("VB_EXITDBG") && (pressed & (K_UP | K_DOWN))) fprintf(stderr, "exitmenu: built %d visible %d cursor %d chosen %d sel %d\n", m->built, visible, cursor, chosen, m->sel);
 	m->held = raw;
 	if (!m->built || !visible || chosen) {
 		if (m->sel && visible) zg_seti(g, MENU_OBJ, R_DRAWFN, ZG_DRAW_LAYER);

@@ -225,6 +225,7 @@ int main(int argc, char **argv)
 	if (start_scene != 1) fprintf(stderr, "settings: starting in scene %d\n", start_scene);
 #endif
 	if (zg_game_start(&game, start_scene) != 0) return 2;
+	exitmenu_load(&exitmenu, &game);       /* the game starts on the title's scene */
 	/* run from gamedata/: saves stay there, the port's translations are in
 	 * ../lang */
 	game.save_dir = ".";
