@@ -14,7 +14,16 @@
 static unsigned rnd_state = 1;
 static unsigned rnd(void) { rnd_state = rnd_state * 1103515245u + 12345u; return (rnd_state >> 16) & 0x7fff; }
 
-enum { HERO = 720 };
+static int hero_id(ZgGame *g)
+{
+	static int cache; static long at = -1000;
+	if (g->steps - at < 60 && cache) return cache;
+	at = g->steps; cache = 720;
+	for (int e = g->scene.charstart; e < g->scene.total; e++)
+		if (zg_geti(g, e, R_SCRIPTID) == 120 && zg_geti(g, e, R_KIND) == ZG_KIND_CHAR && zg_geti(g, e, R_STATE) == ZG_ACTIVE) { cache = e; break; }
+	return cache;
+}
+#define HERO hero_id(g)
 
 static int stage_scene(int id) { return (id >= 3 && id <= 9) || (id >= 10 && id <= 15) || id == 24; }
 
@@ -76,8 +85,11 @@ static int play_block(ZgGame *g, int stage, int blk, long limit, Surface *scr)
 		default: if ((i / 40) % 3 == 0) keys |= K_B4; break;
 		}
 		if ((i / 6) % 2 == 0) keys |= K_B3;
-		if (g->b1_polled && i - g->b1_polled <= 6 && (i / 20) % 2 == 0) keys = K_B1;
-		zg_game_step(g, keys, (i % 1500 == 0) ? scr : NULL);
+		if (g->b1_polled && g->steps - g->b1_polled <= 6 && (i / 20) % 2 == 0) keys = K_B1;
+		int shoot = 0;
+		if (getenv("AP_SHOT")) { int a, b; if (sscanf(getenv("AP_SHOT"), "%d:%d", &a, &b) == 2 && a == stage && b == blk && (i == 300 || i == 700 || i == 1200 || i == 1800 || i == 2400 || i == 2990)) shoot = 1; }
+		zg_game_step(g, keys, (i % 1500 == 0 || shoot) ? scr : NULL);
+		if (shoot) { char name[256]; snprintf(name, sizeof(name), "%s/ap_%d_%d_%05ld.ppm", getenv("AP_DIR") ? getenv("AP_DIR") : ".", stage, blk, i); FILE *f = fopen(name, "wb"); fprintf(f, "P6\n%d %d\n255\n", SCREEN_W, SCREEN_H); for (int q = 0; q < SCREEN_W * SCREEN_H; q++) { unsigned v = scr->px[q]; fputc((v >> 11) << 3, f); fputc(((v >> 5) & 63) << 2, f); fputc((v & 31) << 3, f); } fclose(f); }
 	}
 	printf("  block %2d: start %5.0f,%5.0f  %5ld steps  x %.0f..%.0f y %.0f..%.0f  %ld places  score %d  %s%s%s\n", blk, sx, sy, steps, minx, maxx, miny, maxy, moved_cells,
 	       g->global[7], advanced ? "ADVANCED to block " : "", advanced ? (char[8]){ (char)('0' + advanced / 10), (char)('0' + advanced % 10), 0 } : "",
