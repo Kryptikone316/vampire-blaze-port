@@ -84,6 +84,7 @@ float zg_var_get(ZgGame *g, int obj, int var)
 	if (var >= 660 && var <= 678 && var != 669) {
 		/* 660..668: "just pressed" (1 for one step); 670..678: how long it has been held */
 		int n = g->key_count[var % 10];
+		if ((var % 10 == 4 || var % 10 == 5) && zg_geti(g, obj, R_SCRIPTID) != PAUSE_SCRIPT) g->b1_polled = g->steps;
 		return (float)(var < 670 ? (n == 1) : n);
 	}
 	unsigned bit = key_bit(var);
