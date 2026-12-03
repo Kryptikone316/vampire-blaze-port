@@ -22,7 +22,7 @@
 #define DR_MP3_NO_STDIO
 #include "third_party/dr_mp3.h"
 
-enum { RES_SOUND = 200, RES_MUSIC = 300 };
+enum { RES_SOUND = 200, RES_MUSIC = 300, SAMPLE_NOT_LOADED = -2 };
 #define MAX_ENTRIES 1024
 #define MAX_SAMPLES 160
 #define MP3_BLOCK 1152
@@ -74,7 +74,8 @@ static int le16(const uint8_t *p) { return p[0] | (p[1] << 8); }
 /* plain PCM, 8 or 16 bit, mono or stereo -> mono at SOUND_RATE */
 static int16_t *decode_wav(const uint8_t *w, long n, int *out_len)
 {
-	if (n < 12 || memcmp(w, "RIFF", 4) || memcmp(w + 8, "WAVE", 4)) return NULL;
+	/* the Steam release spells the form type "ZAVE" (as its pictures start with a Z) */
+	if (n < 12 || memcmp(w, "RIFF", 4) || (memcmp(w + 8, "WAVE", 4) && memcmp(w + 8, "ZAVE", 4))) return NULL;
 	int channels = 0, rate = 0, bits = 0, format = 0;
 	const uint8_t *body = NULL;
 	long bytes = 0;
@@ -118,10 +119,22 @@ static int16_t *decode_wav(const uint8_t *w, long n, int *out_len)
 	return out;
 }
 
+/* the same file is named in different cases by different scenes (".\\WAV\\01PAUSE.WAV", ".\\wav\\01pause.wav") */
+static int same_path(const char *a, const char *b)
+{
+	for (; *a && *b; a++, b++) {
+		int x = *a == '\\' ? '/' : *a, y = *b == '\\' ? '/' : *b;
+		if (x >= 'A' && x <= 'Z') x += 32;
+		if (y >= 'A' && y <= 'Z') y += 32;
+		if (x != y) return 0;
+	}
+	return *a == *b;
+}
+
 static int sample_for(const char *path)
 {
 	for (int i = 0; i < nsamples; i++)
-		if (!strcmp(samples[i].path, path)) return i;
+		if (same_path(samples[i].path, path)) return i;
 	if (nsamples >= MAX_SAMPLES) return -1;
 	long n;
 	uint8_t *wav = data_load(path, &n);
@@ -134,7 +147,10 @@ static int sample_for(const char *path)
 		return -1;
 	}
 	snprintf(s->path, sizeof(s->path), "%s", path);
-	return nsamples++;
+	pthread_mutex_lock(&lock);      /* the mixer walks 0..nsamples-1 */
+	const int index = nsamples++;
+	pthread_mutex_unlock(&lock);
+	return index;
 }
 
 int sound_open(void)
@@ -155,13 +171,11 @@ int sound_open(void)
 			if (entries[i].scene == scene && entries[i].kind == kind) e->index++;
 		memcpy(e->path, scn + p + 8, 128);
 		e->path[128] = 0;
-		e->sample = kind == RES_SOUND ? sample_for(e->path) : -1;
+		e->sample = kind == RES_SOUND ? SAMPLE_NOT_LOADED : -1;     /* loaded when first played */
 		nentries++;
 	}
 	free(scn);
-	long total = 0;
-	for (int i = 0; i < nsamples; i++) total += samples[i].len;
-	fprintf(stderr, "sound: %d effects ready (%ld kB)\n", nsamples, total * 2 / 1024);
+	fprintf(stderr, "sound: %d effects listed, loaded when first played\n", nentries);
 	return 0;
 }
 
@@ -254,7 +268,8 @@ static void hand_over(Music *next)
 void sound_event(const AudioEvent *e)
 {
 	if (e->kind == AUDIO_SFX) {
-		const Entry *r = find(e->scene, RES_SOUND, e->id);
+		Entry *r = (Entry *)find(e->scene, RES_SOUND, e->id);
+		if (r && r->sample == SAMPLE_NOT_LOADED) r->sample = sample_for(r->path);
 		if (!r || r->sample < 0) return;
 		pthread_mutex_lock(&lock);
 		Sample *s = &samples[r->sample];

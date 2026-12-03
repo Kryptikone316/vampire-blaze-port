@@ -395,6 +395,19 @@ int main(int argc, char **argv)
 #endif
 			const long loads = game.loads;
 			zg_game_step(&game, for_game, s == STEPS_PER_PICTURE - 1 ? &screen : NULL);
+#ifdef VB_DEBUG
+			/* what happens while playing, in the log: keys, score (g7), health (g8), lives (g3), weapon (g11);
+			 * a line whenever one of them changes, at most 4000 lines */
+			if (game.scene.id >= 3) {
+				static unsigned t_keys; static int t_g[5]; static int lines;
+				const int now[5] = { game.global[7], game.global[8], game.global[3], game.global[11], game.global[9] };
+				if (lines < 4000 && (for_game != t_keys || memcmp(now, t_g, sizeof(now)))) {
+					fprintf(stderr, "trace: step %ld scene %d keys %02x score %d hp %d lives %d weapon %d crystals %d\n",
+					        game.steps, game.scene.id, for_game, now[0], now[1], now[2], now[3], now[4]);
+					t_keys = for_game; memcpy(t_g, now, sizeof(now)); lines++;
+				}
+			}
+#endif
 			if (game.loads != loads) { loaded = 1; exitmenu_load(&exitmenu, &game); }    /* the same scene again, too */
 			if (sound)
 				for (int i = 0; i < game.naudio; i++) sound_event(&game.audio[i]);

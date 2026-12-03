@@ -90,7 +90,11 @@ float zg_var_get(ZgGame *g, int obj, int var)
 	unsigned bit = key_bit(var);
 	if (bit) {
 		/* who asks for Start/Space (button 1) other than the pause switch: a menu or a "press a button" prompt */
-		if (bit == K_B1 && zg_geti(g, obj, R_SCRIPTID) != PAUSE_SCRIPT) g->b1_polled = g->steps;
+		if (bit == K_B1 && zg_geti(g, obj, R_SCRIPTID) != PAUSE_SCRIPT) { g->b1_polled = g->steps;
+#ifdef VB_DEBUG
+			if (getenv("VB_B1LOG")) { static int said[2048]; int sid = zg_geti(g, obj, R_SCRIPTID); if (sid >= 0 && sid < 2048 && !said[sid]++) fprintf(stderr, "b1 polled by obj %d script %d var %d step %ld\n", obj, sid, var, (long)g->steps); }
+#endif
+		}
 		return (g->keys & bit) ? 1.0f : 0.0f;
 	}
 	return 0.0f;        /* mouse, frame-skip and load flags: not used here */

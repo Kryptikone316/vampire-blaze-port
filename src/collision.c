@@ -2,6 +2,9 @@
  * following zg.exe 1.6.3. Boxes are the record's hit rectangle added to a
  * position: "next" (cXnpos, being worked out) or "last" (cXpos, as drawn). */
 #include "engine.h"
+#include "debug.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 #include <stddef.h>
 
@@ -64,6 +67,12 @@ void zg_hit_rects(ZgGame *g, int self, int first, int last)
 		zg_seti(g, o, R_HITEVT, self);
 		zg_seti(g, o, R_HITDIR, sides_met(g, self, o));
 		zg_seti(g, self, R_RETVAL, zg_geti(g, self, R_RETVAL) + 1);
+#ifdef VB_DEBUG
+		{ static int budget = 600;
+		  const int sa = zg_geti(g, self, R_SCRIPTID);
+		  if (budget > 0 && (o == 720 || sa == 513 || sa == 519)) { budget--; fprintf(stderr, "hit: step %ld event %d (script %d) touches %d (script %d)\n", (long)g->steps, self, sa, o, zg_geti(g, o, R_SCRIPTID)); } }
+		if (getenv("VB_HITLOG")) fprintf(stderr, "hit: step %ld event %d (script %d) touches %d (script %d)\n", (long)g->steps, self, zg_geti(g, self, R_SCRIPTID), o, zg_geti(g, o, R_SCRIPTID));
+#endif
 		zg_seti(g, self, R_HITEVT, o);
 	}
 }
