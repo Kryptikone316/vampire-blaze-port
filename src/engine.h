@@ -143,6 +143,9 @@ void  zg_draw_char(ZgGame *g, int obj, Surface *dst);
 void zg_patch_scripts(ZgGame *g);
 /* shows or hides the HUD's speed counter (its label is part of the status picture; its digits are objects) */
 void zg_set_fps_shown(ZgGame *g, int shown);
+/* the tutorial's words, redrawn into its picture (tutorial_text.c) */
+void zg_tutorial_text(Surface *s);
+int zg_tutorial_text_widest(int box);
 
 /* level.c */
 int zg_level_apply(ZgGame *g);

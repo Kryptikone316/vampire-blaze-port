@@ -96,6 +96,7 @@ void zg_set_fps_shown(ZgGame *g, int shown)
 void zg_patch_image(const char *path, Surface *s)
 {
 	if (fps_hidden && ends_with(path, "STATUS.PNG")) fps_label(s, 1);
+	if (ends_with(path, "STZ1.PNG") && data_edition() != DATA_FREEWARE) zg_tutorial_text(s);
 	/* the Steam release has these spelled right already; only the 2007 archive needs them */
 	if (data_edition() != DATA_FREEWARE) return;
 	if (ends_with(path, "OBJECT.PNG") && s->w == 1024 && s->h == 894) {
