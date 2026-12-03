@@ -2,11 +2,13 @@
  * number is its line in ZGE's command list; behaviour is as read from zg.exe
  * 1.6.3. A script is up to 50 lines of (command, a, b, c, d). */
 #include "engine.h"
+#include "debug.h"
 #include "trig.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* the script of the object that pauses the game (all_stop / all_run on everything else) */
 #define PAUSE_SCRIPT 463
@@ -78,6 +80,11 @@ float zg_var_get(ZgGame *g, int obj, int var)
 	case 94: return (float)g->scene.id;                             /* sScene */
 	case 90: return 60.0f;                                          /* sFpsDat: the speed shown on the HUD */
 	case 99: return 1.0f;                                           /* s3DFlg: the 3D drawing methods work */
+	}
+	if (var >= 660 && var <= 678 && var != 669) {
+		/* 660..668: "just pressed" (1 for one step); 670..678: how long it has been held */
+		int n = g->key_count[var % 10];
+		return (float)(var < 670 ? (n == 1) : n);
 	}
 	unsigned bit = key_bit(var);
 	if (bit) {
@@ -635,6 +642,19 @@ void zg_run_script(ZgGame *g, int obj, int script)
 		int pc = zg_geti(g, obj, R_PC);
 		if (pc < 0 || pc >= ZG_SCRIPT_LINES) break;
 		const int32_t *ins = line + pc * 5;
+#ifdef VB_DEBUG
+		if (ins[0]) {
+			static int tr_obj = -2, tr_from, tr_to;
+			if (tr_obj == -2) {
+				const char *e = getenv("VB_OPTRACE");     /* obj[:fromstep:tostep] */
+				tr_obj = e ? atoi(e) : -1;
+				tr_from = 0; tr_to = 1 << 30;
+				if (e && strchr(e, ':')) { sscanf(strchr(e, ':') + 1, "%d:%d", &tr_from, &tr_to); }
+			}
+			if (tr_obj >= 0 && (obj == tr_obj || tr_obj == 9999) && g->steps >= tr_from && g->steps <= tr_to)
+				fprintf(stderr, "op step %ld obj %d script %d line %d: op %d (%d %d %d %d)\n", (long)g->steps, obj, script, pc, ins[0], ins[1], ins[2], ins[3], ins[4]);
+		}
+#endif
 		if (ins[0]) execute(g, obj, ins[0], ins + 1);
 		pc = zg_geti(g, obj, R_PC) + 1;
 		zg_seti(g, obj, R_PC, pc);

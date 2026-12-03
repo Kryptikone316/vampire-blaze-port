@@ -541,6 +541,10 @@ static void draw_map(ZgGame *g, int ev, Picture *p)
 void zg_game_step(ZgGame *g, unsigned keys, Surface *dst)
 {
 	g->keys = zg_mirrored(g) ? mirrored_keys(keys) : keys;
+	{
+		static const unsigned bits[9] = { K_UP, K_RIGHT, K_DOWN, K_LEFT, K_B1, K_B1, K_B2, K_B3, K_B4 };
+		for (int i = 0; i < 9; i++) g->key_count[i] = (g->keys & bits[i]) ? g->key_count[i] + 1 : 0;
+	}
 	g->naudio = 0;
 	/* 1. the characters act, asleep ones too */
 	for (int e = g->scene.charstart; e < g->scene.total; e++) {

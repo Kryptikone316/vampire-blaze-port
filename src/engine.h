@@ -49,6 +49,7 @@ typedef struct {
 	int32_t global[100];            /* g0..g99, kept across scenes */
 	unsigned keys;                  /* held now (K_...) */
 	unsigned key_mask_seen;         /* what key_input_chk last saw */
+	int key_count[9];               /* steps each of up/right/down/left/space/B1..B4 has been held (sCt..) */
 	int current;                    /* event being processed (cEvtID) */
 	int next_scene;                 /* 0: none pending */
 	int save_slot, load_slot;       /* slot + 1, done after the frame; 0: none */
