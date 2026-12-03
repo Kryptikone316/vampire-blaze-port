@@ -19,7 +19,7 @@ static const char *const weapon_names[OPT_WEAPONS] = { "none", "dagger", "crossb
 
 #ifdef VB_DEBUG
 static const char *const stage_names[OPT_STAGES + 1] = {
-	"", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Stage 7", "Stage 8 (last)", "Tutorial"
+	"", "Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Stage 7", "Stage 8 (unused)", "Tutorial"
 };
 #endif
 

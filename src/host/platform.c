@@ -3,6 +3,7 @@
 #include "../PHL.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 Button btnUp, btnDown, btnLeft, btnRight;
 Button btnA, btnB, btnX, btnY, btnL, btnR;
@@ -16,7 +17,29 @@ int  PHL_Init(void)     { return 0; }
 void PHL_Deinit(void)   { fprintf(stderr, "host: %ld frames presented\n", presented); }
 int  PHL_MainLoop(void) { return !quit; }
 void PHL_GameQuit(void) { quit = 1; }
-void PHL_ScanInput(void) { }
+/* VB_SCRIPT="from-to:up+a,..." presses buttons for pictures from..to (counted from 1), for tests */
+static void set(Button *b, int down) { b->pressed = down && !b->held; b->released = !down && b->held; b->held = down; }
+void PHL_ScanInput(void)
+{
+	static long picture;
+	const char *spec = getenv("VB_SCRIPT");
+	int up = 0, down = 0, left = 0, right = 0, a = 0, b = 0, x = 0, y = 0, start = 0, select = 0;
+	picture++;
+	for (const char *p = spec; p && *p; ) {
+		long from, to; int n = 0; char names[96];
+		if (sscanf(p, "%ld-%ld:%95[a-z+]%n", &from, &to, names, &n) == 3 && picture >= from && picture <= to) {
+			up |= strstr(names, "up") != NULL; down |= strstr(names, "down") != NULL; left |= strstr(names, "left") != NULL;
+			right |= strstr(names, "right") != NULL; start |= strstr(names, "start") != NULL; select |= strstr(names, "select") != NULL;
+			x |= strstr(names, "x") != NULL; y |= strstr(names, "y") != NULL;
+			for (char *q = names; *q; q++) { if (*q == 'a' && (q == names || q[-1] == '+') && (q[1] == '+' || !q[1])) a = 1; if (*q == 'b' && (q == names || q[-1] == '+') && (q[1] == '+' || !q[1])) b = 1; }
+		}
+		const char *c = strchr(p, ',');
+		if (!c) break;
+		p = c + 1; (void)n;
+	}
+	set(&btnUp, up); set(&btnDown, down); set(&btnLeft, left); set(&btnRight, right);
+	set(&btnA, a); set(&btnB, b); set(&btnX, x); set(&btnY, y); set(&btnStart, start); set(&btnSelect, select);
+}
 uint16_t *PHL_Framebuffer(void) { return frame; }
 /* no sound here: tools/headless.c writes the mixer's output to a file instead */
 int  PHL_AudioStart(void (*mix)(int16_t *stereo, int frames)) { (void)mix; return -1; }

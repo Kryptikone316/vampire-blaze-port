@@ -275,7 +275,11 @@ int main(int argc, char **argv)
 			}
 #ifdef VB_DEBUG
 			if (options.want_dump) { static int dumps; options.want_dump = 0; dump_state(&game, &screen, ++dumps); }
-			if (options.weapon_set) { game.global[11] = options.weapon; options.weapon_set = 0; }
+			if (options.weapon_set) {
+				game.global[11] = options.weapon;
+				fprintf(stderr, "options: weapon set to %d (g11=%d g42=%d)\n", options.weapon, game.global[11], game.global[42]);
+				options.weapon_set = 0;
+			}
 			if (!was_open && open) options.weapon = game.global[11] >= 0 && game.global[11] < OPT_WEAPONS ? game.global[11] : 0;
 #endif
 #ifdef VB_DEBUG
