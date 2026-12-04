@@ -98,18 +98,19 @@ void zg_patch_image(const char *path, Surface *s)
 {
 	if (fps_hidden && ends_with(path, "STATUS.PNG")) fps_label(s, 1);
 	if (ends_with(path, "STZ1.PNG") && data_edition() != DATA_FREEWARE) zg_tutorial_text(s);
-	langpic_patch(path, s);
 	/* the Steam release has these spelled right already; only the 2007 archive needs them */
-	if (data_edition() != DATA_FREEWARE) return;
-	if (ends_with(path, "OBJECT.PNG") && s->w == 1024 && s->h == 894) {
-		fix_really(s, 81, 722);
-		fix_really(s, 849, 594);
+	if (data_edition() == DATA_FREEWARE) {
+		if (ends_with(path, "OBJECT.PNG") && s->w == 1024 && s->h == 894) {
+			fix_really(s, 81, 722);
+			fix_really(s, 849, 594);
+		}
+		if (ends_with(path, "TITLE.PNG") && s->w == 768 && s->h == 2345) {
+			fix_guard(s, 45, 1814, 41, 1872, 37);           /* grey */
+			fix_guard(s, 237, 1814, 233, 1872, 229);        /* orange */
+			fix_guard(s, 111, 2140, 9, 2140, 98);           /* yellow line: GUARD in its own cell */
+		}
 	}
-	if (ends_with(path, "TITLE.PNG") && s->w == 768 && s->h == 2345) {
-		fix_guard(s, 45, 1814, 41, 1872, 37);           /* grey */
-		fix_guard(s, 237, 1814, 233, 1872, 229);        /* orange */
-		fix_guard(s, 111, 2140, 9, 2140, 98);           /* yellow line: GUARD in its own cell */
-	}
+	langpic_patch(path, s);         /* last: the words of another language replace those (repaired or not) */
 }
 
 /* The moment in which a weapon being taken can still be cancelled (jump + attack) lasts a second in the

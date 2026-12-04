@@ -64,7 +64,7 @@ int langpic_mask(uint8_t *mask, int mw, int mh, int x, const char *text, int em,
 	return tw;
 }
 
-void langpic_outline(uint16_t *cell, const uint8_t *mask, int w, int h, uint16_t fill, uint16_t edge)
+void langpic_outline(uint16_t *cell, const uint8_t *mask, int w, int h, uint16_t fill, uint16_t edge, int r2)
 {
 	for (int y = 0; y < h; y++)
 		for (int x = 0; x < w; x++) {
@@ -73,7 +73,7 @@ void langpic_outline(uint16_t *cell, const uint8_t *mask, int w, int h, uint16_t
 			for (int dy = -2; dy <= 2 && !near; dy++)
 				for (int dx = -2; dx <= 2; dx++) {
 					const int yy = y + dy, xx = x + dx;
-					if (dy * dy + dx * dx <= 5 && yy >= 0 && yy < h && xx >= 0 && xx < w && mask[yy * w + xx]) { near = 1; break; }
+					if (r2 > 0 && dy * dy + dx * dx <= r2 && yy >= 0 && yy < h && xx >= 0 && xx < w && mask[yy * w + xx]) { near = 1; break; }
 				}
 			if (near) cell[y * w + x] = edge;
 		}
@@ -85,7 +85,7 @@ void langpic_line(uint16_t *cell, int cw, int ch, int x, const char *text, int e
 	if (cw > 256 || ch > 64) return;
 	memset(mask, 0, (size_t)cw * ch);
 	langpic_mask(mask, cw, ch, x, text, em, max_w);
-	langpic_outline(cell, mask, cw, ch, lit ? gfx_rgb(255, 128, 0) : 0xC618, lit ? gfx_rgb(128, 0, 0) : gfx_rgb(64, 64, 64));
+	langpic_outline(cell, mask, cw, ch, lit ? gfx_rgb(255, 128, 0) : 0xC618, lit ? gfx_rgb(128, 0, 0) : gfx_rgb(64, 64, 64), 5);
 }
 
 /* ---------------------------------------------------------------- the pictures */
@@ -145,7 +145,7 @@ static void patch_title(Surface *s)
 		const int w = langpic_mask(mask, 60, 32, 0, level[f & 1], 15, 56);
 		memset(mask, 0, sizeof(mask));
 		langpic_mask(mask, 60, 32, (60 - w) / 2, level[f & 1], 15, 56);
-		langpic_outline(cell, mask, 60, 32, f < 2 ? 0xC618 : gfx_rgb(255, 128, 0), f < 2 ? gfx_rgb(64, 64, 64) : gfx_rgb(128, 0, 0));
+		langpic_outline(cell, mask, 60, 32, f < 2 ? 0xC618 : gfx_rgb(255, 128, 0), f < 2 ? gfx_rgb(64, 64, 64) : gfx_rgb(128, 0, 0), 5);
 		for (int j = 0; j < 32; j++)
 			for (int i = 0; i < 60; i++)
 				if (cell[j * 60 + i]) s->px[(size_t)(2336 + j) * s->w + 96 * f + 18 + i] = cell[j * 60 + i];
@@ -193,6 +193,7 @@ static void patch_pause(Surface *s)
 void langpic_patch(const char *path, Surface *s)
 {
 	if (lang_get() == ZG_ENGLISH) return;
+	langsheets_patch(path, s);
 	if (ends_with(path, "TITLE.PNG") && s->w == 768 && (s->h == 2345 || s->h == 2420)) patch_title(s);
 	if (ends_with(path, "OBJECT.PNG") && s->w == 1024 && s->h == 894) patch_pause(s);
 }

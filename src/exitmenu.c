@@ -8,7 +8,7 @@
 #include <string.h>
 
 enum { TITLE_SCENE = 1, MENU_OBJ = 76, MENU_X = 64, MENU_Y = 229, MENU_Y_ORIGINAL = 243, CELL_W = 192, CELL_H = 30, PITCH = 12 };
-enum { CONFIG_OBJ = 67, LEVEL_OBJ = 68, LEVEL_GLOBAL = 71, LROW_W = 140, LROW_H = 32, SHEET_W = 768, SHEET_H = 2345, SHEET_H_STEAM = 2420, SHEET_MENU_Y = 240 };
+enum { CONFIG_OBJ = 67, LEVEL_OBJ = 68, LEVEL_GLOBAL = 71, FADE_OBJ = 118, LROW_W = 140, LROW_H = 32, SHEET_W = 768, SHEET_H = 2345, SHEET_H_STEAM = 2420, SHEET_MENU_Y = 240 };
 
 /* the sheet holds the menu in four frames, 192 wide, each with one line lit; the line at row r of
  * frame f is at (192 f, 240 + 30 r) */
@@ -104,7 +104,7 @@ static void build_language_cells(ExitMenu *m)
 		/* the arrows are drawn into the cell first; the letters (with their outline) go over the middle */
 		uint16_t letters[LROW_W * LROW_H];
 		memset(letters, 0, sizeof(letters));
-		langpic_outline(letters, moved, LROW_W, LROW_H, lit ? gfx_rgb(255, 128, 0) : 0xC618, lit ? gfx_rgb(128, 0, 0) : gfx_rgb(64, 64, 64));
+		langpic_outline(letters, moved, LROW_W, LROW_H, lit ? gfx_rgb(255, 128, 0) : 0xC618, lit ? gfx_rgb(128, 0, 0) : gfx_rgb(64, 64, 64), 5);
 		for (int i = 0; i < LROW_W * LROW_H; i++) if (letters[i]) cell[i] = letters[i];
 	}
 }
@@ -148,7 +148,7 @@ static void active_menu(const ZgGame *g, int *visible, int *cursor, int *chosen)
 static int config_visible(const ExitMenu *m, const ZgGame *g)
 {
 	return m->config_ok && g->scene.id == TITLE_SCENE && zg_geti(g, CONFIG_OBJ, R_STATE) == ZG_ACTIVE
-	       && zg_geti(g, LEVEL_OBJ, R_STATE) == ZG_ACTIVE;
+	       && zg_geti(g, LEVEL_OBJ, R_STATE) == ZG_ACTIVE && zg_geti(g, FADE_OBJ, R_STATE) != ZG_ACTIVE;
 }
 
 static void config_hide(ZgGame *g, int hide)

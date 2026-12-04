@@ -17,6 +17,81 @@ pic.really=REALLY?
 pic.yes=YES
 pic.no=NO
 
+# Game over screen
+go.stage=STAGE
+go.end=END
+go.over=GAME OVER
+
+# Key-config screen
+kc.exit=EXIT
+kc.test=Key Test
+kc.config=Key Config
+kc.jump=JUMP
+kc.guard=GUARD
+kc.attack=ATTACK
+kc.pause=PAUSE
+
+# Stage clear
+sc.clear=STAGE CLEAR
+sc.item=ITEM
+sc.time=TIME
+sc.life=LIFE
+
+# Stage names (the banner at the start of a stage)
+stage.1=STAGE 1  Opening
+stage.2=STAGE 2  Darknight Forest
+stage.3=STAGE 3  Deja vu II
+stage.4=STAGE 4  Symphonic Dance
+stage.5=STAGE 5  Dangerous Bridge
+stage.6=STAGE 6  Clock tower
+stage.7=FINAL BATTLE  Breaking dawn
+stage.a1=STAGE A1  Old demons
+stage.a2=STAGE A2  A coffin
+stage.a3=STAGE A3  The Guardians
+stage.a4=STAGE A4  Twilight
+stage.a5=STAGE A5  The Death
+
+# HUD (short: the numbers follow right after)
+hud.score=SCORE-
+hud.stage=STAGE-
+hud.hi=HI-
+hud.time=TIME-
+
+# Player select
+ps.title=PLAYER SELECT
+ps.hunter=Vampire Hunter
+ps.assassin=Assassin
+ps.atk=ATK
+ps.def=DEF
+ps.agi=AGI
+
+# Gallery
+gal.illust=Illust
+gal.music=Music
+gal.exit=EXIT
+
+# Stage select
+ss.title=STAGE SELECT
+
+# Credits (the roles; names stay)
+cr.thank=Thank you for Playing !!
+cr.end=The End
+cr.plan1=Planning &
+cr.plan2=Game Design
+cr.music=Music composer
+cr.mdesign=Monster Design
+cr.mgraphic=Monster Graphic
+cr.illust=Illustration
+cr.chara=Character Design
+cr.bg=Background Graphic
+cr.thanks1=Special Thanks &
+cr.thanks2=Adviser
+
+# The trial version's end message (| = new line)
+demo.1=Thank you for playing Vampire Blaze.|This trial version ends here.
+demo.2=The full game is in production,|due this autumn. (If only it were done...)
+demo.3=We want to keep improving it with small|updates, so we hope you will keep|supporting us.
+
 # Options screen
 opt.title=OPTIONS
 opt.help=How to play
