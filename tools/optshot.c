@@ -5,6 +5,7 @@
 #include "data.h"
 #include "engine.h"
 #include "options.h"
+#include "lang.h"
 static void shot(const Surface *s, const char *dir, const char *name)
 {
 	char p[256]; snprintf(p, sizeof(p), "%s/%s.ppm", dir, name);
@@ -15,6 +16,7 @@ static void shot(const Surface *s, const char *dir, const char *name)
 int main(int argc, char **argv)
 {
 	static ZgGame g; static uint16_t px[SCREEN_W * SCREEN_H]; Surface scr = { SCREEN_W, SCREEN_H, px };
+	lang_dir("lang"); lang_set(argc > 3 ? atoi(argv[3]) : 0);
 	if (data_open(argv[1]) || zg_game_start(&g, 1)) return 2;
 	g.save_dir = argv[2];
 	for (int i = 0; i < 300; i++) zg_game_step(&g, 0, NULL);

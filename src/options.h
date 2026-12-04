@@ -10,6 +10,8 @@ typedef struct {
 	int open, row;
 	int music, sfx;         /* 0..100 */
 	int show_fps;           /* 1: the HUD's speed counter is shown */
+	int language;           /* an index of zg_languages (languages.h) */
+	int language_set;       /* set when the language was changed (the program switches over) */
 	int debug;              /* the hidden debug rows are unlocked (key combination on the title menu) */
 	int invuln;             /* debug: health and lives are kept full while playing */
 	int weapon, weapon_set; /* debug: the weapon (the game's g11: none, dagger, crossbow, chain, axe, gun) and that it was just chosen */

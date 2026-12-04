@@ -12,10 +12,11 @@ BIN=build-sf3500-release/vampireblaze.mipsel
 mkdir -p dist
 STAGE=$(mktemp -d dist/stage.XXXXXX)
 P=$STAGE/vampireblaze
-mkdir -p "$P/gamedata" "$P/licenses"
+mkdir -p "$P/gamedata" "$P/licenses" "$P/lang"
 cp "package-src/Vampire Blaze.sh" "$STAGE/"
 cp "$BIN" package-src/run.sh package-src/README.txt package-src/NOTICE.md "$P/"
 cp package-src/PUT-GAME-FILES-HERE.txt "$P/gamedata/"
+cp lang/ui.*.txt "$P/lang/"
 cp package-src/licenses/*.txt licenses/*.txt "$P/licenses/"
 if [ -n "$ART" ]; then
 	mkdir -p "$STAGE/.res"

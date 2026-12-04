@@ -153,6 +153,20 @@ fail:
 	return -1;
 }
 
+/* The scene's pictures again, as they come out now (the words laid over some of them depend on the language):
+ * the pixels are replaced where they are, so everything that points at them (maps, shared slots) stays valid. */
+void zg_scene_reload_images(ZgScene *s)
+{
+	for (int i = 0; i < s->nimages; i++) {
+		if (s->image_shared[i]) continue;
+		Surface t;
+		if (data_load_image(s->image_path[i], &t, 1)) continue;
+		zg_patch_image(s->image_path[i], &t);
+		if (t.w == s->image[i].w && t.h == s->image[i].h) memcpy(s->image[i].px, t.px, (size_t)t.w * t.h * 2);
+		free(t.px);
+	}
+}
+
 void zg_scene_free(ZgScene *s)
 {
 	for (int i = 0; i < s->nimages; i++) if (!s->image_shared[i]) free(s->image[i].px);

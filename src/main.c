@@ -13,6 +13,8 @@
 #include "engine.h"
 #include "debug.h"
 #include "exitmenu.h"
+#include "lang.h"
+#include "languages.h"
 #include "options.h"
 #include "sound.h"
 
@@ -53,11 +55,13 @@ static unsigned read_keys(int scene, const ZgGame *g)
 static int start_scene = 1;     /* system.ini "scene=": where to begin (debug builds only) */
 
 /* replaced whole, so it is never left half written */
+static int g_language = ZG_ENGLISH;     /* the language chosen (kept in system.ini) */
+
 static void write_settings(int music, int sfx, int hints, int show_fps)
 {
 	FILE *f = fopen("system.ini.new", "w");
 	if (!f) return;
-	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n# the speed counter in the HUD: 1 shown, 0 hidden\r\nshow_fps=%d\r\n# how often the weapon-panel tip has been shown\r\nweapon_tips=%d\r\n", music, sfx, show_fps, hints);
+	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n# the speed counter in the HUD: 1 shown, 0 hidden\r\nshow_fps=%d\r\n# how often the weapon-panel tip has been shown\r\nweapon_tips=%d\r\n# the language: en_US ja_JP de_DE es_ES fr_FR it_IT pl_PL pt_BR ru_RU tr_TR zh_CN\r\nlanguage=%s\r\n", music, sfx, show_fps, hints, lang_code(g_language));
 	if (fclose(f) != 0 || rename("system.ini.new", "system.ini") != 0)
 		fprintf(stderr, "settings: could not write system.ini\n");
 }
@@ -75,6 +79,13 @@ static void read_settings(int *music, int *sfx, int *hints, int *show_fps)
 		else if (!strncmp(line, "sfx=", 4)) *sfx = atoi(line + 4);
 		else if (!strncmp(line, "weapon_tips=", 12)) *hints = atoi(line + 12);
 		else if (!strncmp(line, "show_fps=", 9)) *show_fps = atoi(line + 9) != 0;
+		else if (!strncmp(line, "language=", 9)) {
+			char code[32]; size_t k = 0;
+			for (const char *c = line + 9; *c && *c != '\r' && *c != '\n' && k < sizeof(code) - 1; c++) code[k++] = *c;
+			code[k] = 0;
+			const int l = lang_find(code);
+			if (l >= 0) g_language = l;
+		}
 #ifdef VB_DEBUG
 		else if (!strncmp(line, "scene=", 6) && atoi(line + 6) > 0) start_scene = atoi(line + 6);
 #endif
@@ -226,11 +237,11 @@ static void say_on_screen(const char *const *lines, int seconds)
 		int y = 34;
 		for (int i = 0; lines[i]; i++) {
 			if (lines[i][0] == '#') { zg_text(&screen, 28, y, 24, gfx_rgb(255, 200, 60), lines[i] + 1); y += 40; }
-			else if (lines[i][0] == '!') { zg_text(&screen, 28, y, 16, gfx_rgb(120, 220, 255), lines[i] + 1); y += 24; }
+			else if (lines[i][0] == '!') { lang_text(&screen, 28, y, 16, SCREEN_W - 56, gfx_rgb(120, 220, 255), lines[i] + 1); y += 24; }
 			else if (!lines[i][0]) y += 12;
-			else { zg_text(&screen, 28, y, 16, gfx_rgb(225, 225, 225), lines[i]); y += 24; }
+			else { lang_text(&screen, 28, y, 16, SCREEN_W - 56, gfx_rgb(225, 225, 225), lines[i]); y += 24; }
 		}
-		zg_text(&screen, 28, SCREEN_H - 40, 12, gfx_rgb(150, 150, 150), "Press any button to leave.");
+		zg_text(&screen, 28, SCREEN_H - 40, 12, gfx_rgb(150, 150, 150), L("any.leave", "Press any button to leave."));
 		PHL_Present();
 		PHL_SleepUntil(PHL_Now() + 33000000);
 	}
@@ -268,18 +279,18 @@ static void prepare_cache(void)
 			if (!PHL_MainLoop() || (btnSelect.held && btnStart.held)) { stopped = 1; break; }
 			gfx_fill(&screen, 0, 0, SCREEN_W, SCREEN_H, gfx_rgb(16, 8, 24));
 			gfx_fill(&screen, 14, 14, SCREEN_W - 28, 3, gfx_rgb(160, 30, 30));
-			zg_text(&screen, 28, 40, 24, gfx_rgb(255, 200, 60), "Getting the game ready");
-			zg_text(&screen, 28, 94, 16, gfx_rgb(225, 225, 225), "This happens once, the first time (and again if the");
-			zg_text(&screen, 28, 118, 16, gfx_rgb(225, 225, 225), "game's files change). It takes about a minute.");
-			zg_text(&screen, 28, 160, 16, gfx_rgb(225, 225, 225), "Your own game files are not changed.");
+			zg_text(&screen, 28, 40, 24, gfx_rgb(255, 200, 60), L("cache.head", "Getting the game ready"));
+			lang_text(&screen, 28, 94, 16, SCREEN_W - 56, gfx_rgb(225, 225, 225), L("cache.1", "This happens once, the first time (and again if the"));
+			lang_text(&screen, 28, 118, 16, SCREEN_W - 56, gfx_rgb(225, 225, 225), L("cache.2", "game's files change). It takes about a minute."));
+			lang_text(&screen, 28, 160, 16, SCREEN_W - 56, gfx_rgb(225, 225, 225), L("cache.3", "Your own game files are not changed."));
 			const int bar_w = SCREEN_W - 56, done = (int)((long)bar_w * (i + 1) / n);
 			gfx_fill(&screen, 26, 220, bar_w + 4, 28, gfx_rgb(200, 200, 220));
 			gfx_fill(&screen, 28, 222, bar_w, 24, gfx_rgb(16, 16, 40));
 			gfx_fill(&screen, 28, 222, done, 24, gfx_rgb(255, 140, 0));
 			char line[64];
-			snprintf(line, sizeof(line), "%d of %d", i + 1, n);
-			zg_text(&screen, 28, 262, 16, gfx_rgb(180, 180, 200), line);
-			zg_text(&screen, 28, SCREEN_H - 40, 12, gfx_rgb(150, 150, 150), "Select + Start: skip this (loads are slower then)");
+			snprintf(line, sizeof(line), "%d %s %d", i + 1, L("cache.of", "of"), n);
+			lang_text(&screen, 28, 262, 16, SCREEN_W - 56, gfx_rgb(180, 180, 200), line);
+			zg_text(&screen, 28, SCREEN_H - 40, 12, gfx_rgb(150, 150, 150), L("cache.4", "Select + Start: skip this (loads are slower then)"));
 			PHL_Present();
 		}
 	}
@@ -299,6 +310,36 @@ static void prepare_cache(void)
 	        (long)((PHL_Now() - t0) / 1000000), stopped ? " (stopped: it will be asked for again)" : "", files, bytes / 1048576.0);
 }
 
+/* Switches the language everywhere: the words, the baked glyph shapes, the words laid over the game's pictures
+ * (which are made again from the files, in the new language), and the setting. */
+static void apply_language(ZgGame *g, ExitMenu *exitmenu, int language)
+{
+	if (language < 0 || language >= ZG_LANGUAGES) return;
+	g_language = language;
+	lang_set(language);
+	g->language = language;
+	zg_scene_reload_images(&g->scene);
+	exitmenu_load(exitmenu, g);
+}
+
+/* the language is known before anything else is shown (the missing-files and first-run screens speak it too) */
+static void early_language(void)
+{
+	lang_dir(getenv("VB_LANG_DIR") ? getenv("VB_LANG_DIR") : "../lang");
+	FILE *f = fopen("system.ini", "r");
+	char line[128];
+	while (f && fgets(line, sizeof(line), f)) {
+		if (strncmp(line, "language=", 9)) continue;
+		char code[32]; size_t k = 0;
+		for (const char *c = line + 9; *c && *c != '\r' && *c != '\n' && k < sizeof(code) - 1; c++) code[k++] = *c;
+		code[k] = 0;
+		const int l = lang_find(code);
+		if (l >= 0) g_language = l;
+	}
+	if (f) fclose(f);
+	lang_set(g_language);
+}
+
 int main(int argc, char **argv)
 {
 	static ZgGame game;
@@ -312,23 +353,21 @@ int main(int argc, char **argv)
 #else
 	fprintf(stderr, "Vampire Blaze port 1.0.0 (release build, %s %s)\n", __DATE__, __TIME__);
 #endif
+	early_language();
 	if (data_open(where) != 0) {
 		char path[560];
 		where_text(path, sizeof(path));
 		fprintf(stderr, "cannot find the game's files in %s\n", where);
-		const char *const lines[] = {
-			"#The game's files are missing",
-			"This port runs the free Steam game",
-			"\"Vampire Blaze\" but does not contain it.",
-			"Get the game on a PC:",
-			"!  steam: Vampire Blaze (free, app 4434310)",
-			"",
-			"Then copy the game's folder \"vampireblaze\"",
-			"(the one with scene.scn in it) here:",
-			path,
-			"",
-			"!See README.txt: from a Steam install, or SteamCMD.",
-			0 };
+		char h1[100], l1[100], l2[100], l3[100], l4[100], l5[100], l6[100], l7[140];
+		snprintf(h1, sizeof(h1), "#%s", L("miss.head", "The game's files are missing"));
+		snprintf(l1, sizeof(l1), "%s", L("miss.1", "This port runs the free Steam game"));
+		snprintf(l2, sizeof(l2), "%s", L("miss.2", "\"Vampire Blaze\" but does not contain it."));
+		snprintf(l3, sizeof(l3), "%s", L("miss.3", "Get the game on a PC:"));
+		snprintf(l4, sizeof(l4), "!  %s", L("miss.4", "steam: Vampire Blaze (free, app 4434310)"));
+		snprintf(l5, sizeof(l5), "%s", L("miss.5", "Then copy the game's folder \"vampireblaze\""));
+		snprintf(l6, sizeof(l6), "%s", L("miss.6", "(the one with scene.scn in it) here:"));
+		snprintf(l7, sizeof(l7), "!%s", L("miss.7", "See README.txt: from a Steam install, or SteamCMD."));
+		const char *const lines[] = { h1, l1, l2, l3, l4, "", l5, l6, path, "", l7, 0 };
 		say_on_screen(lines, 120);
 		return 2;
 	}
@@ -337,15 +376,13 @@ int main(int argc, char **argv)
 		char path[560];
 		where_text(path, sizeof(path));
 		fprintf(stderr, "game files in %s are not a version this port knows\n", where);
-		const char *const lines[] = {
-			"#Unknown game files",
-			"The files found are not the Steam release",
-			"of Vampire Blaze this port is made for.",
-			"",
-			"Copy the folder \"vampireblaze\" from the Steam",
-			"game (free, app 4434310) into:",
-			path,
-			0 };
+		char h1[100], l1[100], l2[100], l3[100], l4[100];
+		snprintf(h1, sizeof(h1), "#%s", L("unk.head", "Unknown game files"));
+		snprintf(l1, sizeof(l1), "%s", L("unk.1", "The files found are not the Steam release"));
+		snprintf(l2, sizeof(l2), "%s", L("unk.2", "of Vampire Blaze this port is made for."));
+		snprintf(l3, sizeof(l3), "%s", L("unk.3", "Copy the folder \"vampireblaze\" from the Steam"));
+		snprintf(l4, sizeof(l4), "%s", L("unk.4", "game (free, app 4434310) into:"));
+		const char *const lines[] = { h1, l1, l2, "", l3, l4, path, 0 };
 		say_on_screen(lines, 120);
 		return 2;
 	}
@@ -359,12 +396,14 @@ int main(int argc, char **argv)
 	memset(&options, 0, sizeof(options));
 	options.stage = 1;
 	read_settings(&options.music, &options.sfx, &options.hints_shown, &options.show_fps);
+	options.language = g_language;
 	zg_set_fps_shown(NULL, options.show_fps);
 #ifdef VB_DEBUG
 	if (start_scene != 1) fprintf(stderr, "settings: starting in scene %d\n", start_scene);
 #endif
 	if (zg_game_start(&game, start_scene) != 0) return 2;
 	zg_set_fps_shown(&game, options.show_fps);
+	game.language = g_language;
 	exitmenu_load(&exitmenu, &game);       /* the game starts on the title's scene */
 	/* run from gamedata/: saves stay there, the port's translations are in
 	 * ../lang */
@@ -443,6 +482,7 @@ int main(int argc, char **argv)
 			const int open = options_step(&options, ok);
 			if (options.changed && sound) { sound_set_music_level(options.music); sound_set_sfx_level(options.sfx); }
 			if (options.changed) zg_set_fps_shown(&game, options.show_fps);
+			if (options.language_set) { options.language_set = 0; apply_language(&game, &exitmenu, options.language); }
 			if (was_open && !open && options.changed) {
 				write_settings(options.music, options.sfx, options.hints_shown, options.show_fps);
 				fprintf(stderr, "settings: music %d%%, effects %d%%\n", options.music, options.sfx);
@@ -460,7 +500,7 @@ int main(int argc, char **argv)
 			if (options.go_stage) {
 				Surface *scr = &screen;
 				gfx_fill(scr, 0, 0, scr->w, scr->h, 0);
-				zg_text(scr, 150, 180, 30, gfx_rgb(255, 255, 255), "Loading...");
+				zg_text(scr, 150, 180, 30, gfx_rgb(255, 255, 255), L("any.loading", "Loading..."));
 				PHL_Present();
 				fprintf(stderr, "options: going to stage %d\n", options.go_stage);
 				options_start_stage(&game, options.go_stage);
@@ -490,6 +530,11 @@ int main(int argc, char **argv)
 			blocked &= k;
 			unsigned for_game = k & ~blocked;
 			if (exitmenu_step(&exitmenu, &game, &for_game)) game.quit = 1;      /* EXIT GAME on the title menu */
+			if (exitmenu.language_step) {                                      /* the LANGUAGE line of the config menu */
+				apply_language(&game, &exitmenu, (g_language + ZG_LANGUAGES + exitmenu.language_step) % ZG_LANGUAGES);
+				options.language = g_language;
+				write_settings(options.music, options.sfx, options.hints_shown, options.show_fps);
+			}
 			if (exitmenu.sound >= 0 && sound) {
 				const AudioEvent click = { AUDIO_SFX, exitmenu.sound, 0, game.scene.id };
 				sound_event(&click);
@@ -541,9 +586,9 @@ int main(int argc, char **argv)
 				}
 			}
 			if (game.weapon_change && game.steps < tip_until)
-				options_banner(&screen, "NEW WEAPON!  JUMP + ATTACK now", "keeps the weapon you have.");
+				options_banner(&screen, L("tip.new1", "NEW WEAPON!  JUMP + ATTACK now"), L("tip.new2", "keeps the weapon you have."));
 			else if (game.steps < tip_until)
-				options_banner(&screen, "Tip: while a panel is being taken,", "JUMP + ATTACK together keeps your weapon.");
+				options_banner(&screen, L("tip.panel1", "Tip: while a panel is being taken,"), L("tip.panel2", "JUMP + ATTACK together keeps your weapon."));
 		}
 
 		if (loaded) { fps_t0 = PHL_Now(); fps_s0 = game.steps; }      /* a load is not slowness */

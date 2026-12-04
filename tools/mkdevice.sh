@@ -9,12 +9,13 @@ cd "$(dirname "$0")/.."
 OUT=${1:?usage: tools/mkdevice.sh <out folder> [<Steam game folder>]}
 BOXART=${BOXART:-$HOME/handhelds/Development/Datafrog/SF3500/ports/vampire-blaze/boxart.png}
 P=$OUT/roms/ports/vampireblaze
-rm -rf "${OUT:?}"; mkdir -p "$P/gamedata"
+rm -rf "${OUT:?}"; mkdir -p "$P/gamedata" "$P/lang"
 cp "package-src/Vampire Blaze.sh" "$OUT/roms/ports/"
 cp package-src/run.sh "$P/"
 cp build-sf3500/vampireblaze.mipsel "$P/"
 [ -f "$BOXART" ] && cp "$BOXART" "$P/boxart.png"
 cp package-src/PUT-GAME-FILES-HERE.txt "$P/gamedata/"
+cp lang/ui.*.txt "$P/lang/"
 if [ -n "${2:-}" ]; then
 	[ -f "$2/scene.scn" ] || { echo "$2 has no scene.scn"; exit 1; }
 	mkdir -p "$P/gamedata/vampireblaze"

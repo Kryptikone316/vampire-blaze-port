@@ -14,7 +14,6 @@
 #include "data.h"
 #include "engine.h"
 #include "languages.h"
-#include "menu.h"
 #include "sound.h"
 
 static const struct { const char *name; unsigned bit; } names[] = {
@@ -72,27 +71,13 @@ int main(int argc, char **argv)
 	int64_t total_ns = 0;
 	for (long s = 1; s <= steps && !g.quit; s++) {
 		int want = listed(argv[4], s);
-		static PortMenu menu;
 		unsigned held = keys_at(argv[3], s), for_game = held;
 		int frozen = 0;
-		if (getenv("COD_MENU")) {
-			if (s == 1) {
-				menu_init(&menu, 100);
-				menu.level = getenv("COD_LEVEL_FILE");
-				menu.mirror = 1;
-			}
-			frozen = menu_step(&menu, &g, held, &for_game);
-			if (menu.open != 0 && menu.changed) {
-				printf("step %ld: options: language %d music %d\n", s, g.language, menu.music);
-				menu.changed = 0;
-			}
-		}
 		g.maxdraw = getenv("VB_MAXDRAW") && getenv("VB_TRACE") && atol(getenv("VB_TRACE")) == s ? atoi(getenv("VB_MAXDRAW")) : 0; g.drawn = 0;
 		g.trace = getenv("VB_TRACE") && atol(getenv("VB_TRACE")) == s;
 		const int64_t t_step = PHL_Now();
 		if (!frozen) { zg_game_step(&g, for_game, (want || g.prof) ? &screen : NULL); total_ns += PHL_Now() - t_step; }
 		else g.naudio = 0;
-		if (getenv("COD_MENU") && want) menu_draw(&menu, &g, &screen);
 		if (wav) {              /* one step is 800 samples at 48000 a second */
 			int16_t block[800 * 2];
 			for (int i = 0; i < g.naudio; i++) sound_event(&g.audio[i]);

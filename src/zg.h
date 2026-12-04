@@ -96,6 +96,7 @@ uint8_t *zg_evd_decode(const uint8_t *in, long len, long *outlen);
 int  zg_scene_load(ZgScene *s, int scene_id);
 /* patch.c: repairs made to a picture as it is loaded */
 void zg_patch_image(const char *path, Surface *s);
+void zg_scene_reload_images(ZgScene *s);
 
 void zg_scene_free(ZgScene *s);
 

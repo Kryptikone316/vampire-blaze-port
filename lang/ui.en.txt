@@ -1,0 +1,156 @@
+# Vampire Blaze (SF3500 port): the port's words. Lines are  id=text ; "|" starts a new line; keep {n} and ^ as they are.
+# Draft translations have not been checked by a native speaker.
+
+# Words painted over the game's own pictures (title, config, pause)
+pic.exit=EXIT GAME
+pic.start=GAME START
+pic.continue=CONTINUE
+pic.config=CONFIG
+pic.tutorial=TUTORIAL
+pic.keyconfig=KEYCONFIG
+pic.gallery=GALLERY
+pic.normal=NORMAL
+pic.easy=EASY
+pic.pause=PAUSE
+pic.backtitle=BACK TO TITLE?
+pic.really=REALLY?
+pic.yes=YES
+pic.no=NO
+
+# Options screen
+opt.title=OPTIONS
+opt.help=How to play
+opt.music=Music volume
+opt.sfx=Effects volume
+opt.fps=Speed counter
+opt.on=on
+opt.off=off
+opt.language=Language
+opt.back=Back to the game
+opt.foot=Select closes. Select+Start leaves the game.
+
+# How to play pages
+help.head=HOW TO PLAY
+help.foot=Left / Right: next page.  A or B: back.
+help.t1=CONTROLS
+help.t2=WEAPONS
+help.t3=MOVES AND TIPS
+help.1.1=D-pad: move.   Down: crouch.
+help.1.2=A: jump.
+help.1.3=B: attack.
+help.1.4=X or Y: guard (with a weapon) or dodge.
+help.1.5=Start: pause.
+help.1.6=Select: this menu (volume, language, help).
+help.1.7=Select + Start: leave the game.
+help.1.8=
+help.1.9=In menus, A or B or Start decides.
+help.1.10=Stage clear: hold A or B to speed it up.
+help.2.1=Candles hold weapon panels, crystals, food.
+help.2.2=Taking a PANEL changes your weapon for
+help.2.3=good: you cannot go back to the old one.
+help.2.4=
+help.2.5=While the panel is being taken, press
+help.2.6=JUMP + ATTACK together to KEEP your weapon.
+help.2.7=
+help.2.8=Your weapon shows in the ring, top left.
+help.2.9=Special attacks cost crystals.
+help.3.1=STAIRS: stand at the foot, press UP alone
+help.3.2=(not Up + Right). Left or Down goes down.
+help.3.3=You cannot jump on stairs.
+help.3.4=
+help.3.5=Axe: UP + ATTACK reaches high targets.
+help.3.6=Some bosses can only be hit up high: jump
+help.3.7=and attack, or aim up.
+help.3.8=GUARD stops attacks that flash red.
+help.3.9=DODGE (no weapon, full gauge) avoids all.
+
+# Tips
+tip.new1=NEW WEAPON!  JUMP + ATTACK now
+tip.new2=keeps the weapon you have.
+tip.panel1=Tip: while a panel is being taken,
+tip.panel2=JUMP + ATTACK together keeps your weapon.
+
+# Title screen
+hint.select=SELECT: options and help
+
+# First-run screen
+cache.head=Getting the game ready
+cache.1=This happens once, the first time (and again if the
+cache.2=game's files change). It takes about a minute.
+cache.3=Your own game files are not changed.
+cache.of=of
+cache.4=Select + Start: skip this (loads are slower then)
+
+# Missing files
+miss.head=The game's files are missing
+miss.1=This port runs the free Steam game
+miss.2="Vampire Blaze" but does not contain it.
+miss.3=Get the game on a PC:
+miss.4=steam: Vampire Blaze (free, app 4434310)
+miss.5=Then copy the game's folder "vampireblaze"
+miss.6=(the one with scene.scn in it) here:
+miss.7=See README.txt: from a Steam install, or SteamCMD.
+
+# Unknown files
+unk.head=Unknown game files
+unk.1=The files found are not the Steam release
+unk.2=of Vampire Blaze this port is made for.
+unk.3=Copy the folder "vampireblaze" from the Steam
+unk.4=game (free, app 4434310) into:
+
+# Misc
+any.leave=Press any button to leave.
+any.loading=Loading...
+
+# Tutorial (| = new line, ^ = red on/off, {n} = the original little picture n: keep these)
+tut.1=Welcome to the tutorial mode.|Are you the candidate?
+tut.2=We have heard about you from the big boss.|This time, you have a special mission.
+tut.3=We would like to put you to the test.
+tut.4=First, walking practice.|Walk with the D-pad {1}.
+tut.5=Very good!!
+tut.6=Next, jumping.|Hold the D-pad {1} and press JUMP {2}.
+tut.7=Great!!|If you fall into a deep hole,|you lose a life.
+tut.8=You can climb stairs: stand near them|and press Up on the D-pad {1}.
+tut.9=On the stairs, walk with the D-pad {1}{2}.
+tut.10=To go down, press Down on the D-pad {1}|near the stairs that lead downward.
+tut.11=You cannot jump while on the stairs.|Be careful.
+tut.12=Next, let's learn about attacking!
+tut.13=Press ATTACK {1} to attack.|Please do some practice swings!
+tut.14=If you break a candle {1},|items will come out of it.
+tut.15=Please take the item.
+tut.16={1} This item raises your score!
+tut.17=A crystal {1} brings out the power of your|weapon. I'll explain more about it later.
+tut.18=This part is about the weapon panel.|Destroy the candle {1}.
+tut.19=Take the weapon panel {1}!
+tut.20=Well done! You got a new weapon!|Your weapon is shown in the ring {1}.
+tut.21=Next is combat. Hit the enemy|with your weapon: press ATTACK {1}.
+tut.22=You are hurt when an enemy hits you.|When the life gauge {1}|is empty, you lose a life.
+tut.23=Wait a minute!|That enemy throws missiles.|Use GUARD {1} in a case like this. Try it!
+tut.24=That is a guard.|Guarding {1} stops the enemy's attack.
+tut.25=The missile is slow. Stay calm.
+tut.26=Great! Now fight back!|While guarding, watch the remaining|amount in your guard gauge {1}.
+tut.27=^Glowing red missiles^ can be guarded.
+tut.28=Now I will tell you about "avoiding".|Break the candle {1} and take the weapon {2}.|Then please go on.
+tut.29=With a weapon like this {1}, the GUARD {2}|button "avoids" instead. Try it!
+tut.30="Avoiding" completely evades an enemy's|attack, but the gauge must be full first.|It is difficult...
+tut.31=Can you avoid the bat?|The trick is to press GUARD {1} as it comes close.
+tut.32=Bats are coming!
+tut.33=You can avoid enemies that are not|glowing red, too. That is the|difference from guarding.
+tut.34=Pressing avoid during ATTACK {1}|cancels the attack.
+tut.35=Break the candle {1} below, take the weapon {2}.|Then please go on.
+tut.36=Now I will teach you the special attack.|Press the D-pad {1} and ATTACK {2} together.
+tut.37=That's it. A special attack uses crystals {1},|so keep an eye on how many {2} you have.
+tut.38=Some weapons, like the axe, can also reach|enemies in high places, for example on a roof.|Isn't that convenient?
+tut.39=Next, the extra attack.|Press the D-pad {1} and ATTACK {2} while jumping!
+tut.40=Great!|It is a little difficult, but it is a|useful technique. Do not forget it.
+tut.41=Special: D-pad {1} + ATTACK {2}|Extra: JUMP {3} + D-pad {4} + ATTACK {5}|Each weapon has its own. Keep practicing!
+tut.42=Oh, and one more thing:|JUMP {1} + ATTACK {2} while picking up a weapon|cancels it. Please remember this.
+tut.43=Next is a challenging technique.|Can you jump over a big hole?
+tut.44=Is it difficult?|The trick is to jump with momentum.
+tut.45=Good job!!|This is difficult, but it is an|important technique.
+tut.46=To check how well you jump,|try jumping!!
+tut.47=Hmm.|It looks like there is no problem.
+tut.48=Next, please attack a high place.|Destroy the candle {1}.
+tut.49=Try pressing ATTACK {1} right after JUMP {2}.|Press ATTACK {3} quickly.
+tut.50=Great! This technique is important.|Please keep practicing.
+tut.51=The test is over. You did well!|If there is no problem, I will report|to the big boss. Good luck!!!

@@ -16,6 +16,9 @@ endorsed by the game's makers. It is free and must not be sold.
 * **The tutorial wording** is the port's own: it is drawn in place of the game's tutorial pictures while the
   game runs (the small button, candle and gauge pictures in it are taken from the game's own picture at
   that moment, in memory). Nothing of it is stored outside the program.
+* **The translations** (`lang/ui.*.txt`) are the port's own unofficial drafts, written for this port and not
+  checked by native speakers. They contain no text from the game's files except the names of the game's own menu
+  words and the tutorial's meaning, which they re-word.
 * **Built in:** stb_image (public domain or MIT), dr_mp3 (public domain or MIT-0), the font8x8 basic table
   (public domain). The letters of the port's menus and the tutorial are pictures rendered from Noto Sans CJK
   Bold and Noto Sans Bold (SIL Open Font License 1.1) and DejaVu Sans / Serif Condensed Bold (the DejaVu

@@ -66,8 +66,9 @@ THE TITLE MENU
 --------------
   GAME START   pick your character (Assassin or Vampire Hunter), then stage 1
   CONTINUE     choose a stage you have reached, and a weapon
-  CONFIG       the game's own key settings (the port's buttons are fixed)
-  TUTORIAL     the game's tutorial, in English (the port has re-worded it so that it reads well)
+  CONFIG       KEYCONFIG and GALLERY (the game's own; the port's buttons are fixed), the difficulty, and the
+               port's LANGUAGE line under them: Left / Right changes the language at once
+  TUTORIAL     the game's tutorial (the port has re-worded it so that it reads well, and it speaks your language)
   EXIT GAME    back to the front-end
 
 
@@ -76,14 +77,28 @@ THE OPTIONS MENU  (SELECT)
   How to play     three pages of controls, weapons and tips
   Music volume    left / right
   Effects volume  left / right
+  Language        left / right, as in CONFIG on the title menu (see LANGUAGES)
   Speed counter   shows or hides the "FPS" line of the game's HUD. It shows the speed the game really runs at
                   (60 when all is well), not a fixed number.
+
+
+LANGUAGES
+---------
+English, Japanese, German, Spanish, French, Italian, Polish, Portuguese (Brazil), Russian, Turkish and
+Simplified Chinese. Choose with the LANGUAGE line of CONFIG on the title menu (or in the Options menu); it is
+remembered (language= in gamedata/system.ini).
+What changes: the port's own screens, the title menu and CONFIG words, the pause panel's words and the whole
+tutorial. What stays English: the rest of the game's own pictures (the HUD, stage names, stage clear and game
+over screens, the key-config screens, and so on): they are pictures in the game's files.
+The translations are unofficial drafts that no native speaker has checked. Every word is in a plain text file,
+lang/ui.<code>.txt (UTF-8, "id=text", "|" starts a new line), which you can correct or translate afresh; the
+file ui.en.txt lists them all. Characters the program's font does not have are not drawn.
 
 
 SAVES, SETTINGS AND LOGS
 ------------------------
   gamedata/gdata1.dat   the game's saved progress
-  gamedata/system.ini   volumes and the speed counter
+  gamedata/system.ini   volumes, the speed counter and the language
   gamedata/cache/       the pictures of your copy of the game, made ready by the first run (see below). It can
                         be deleted at any time; it is made again the next time.
   log.txt               what the port printed on its last run, ending with an exit code; the one before is

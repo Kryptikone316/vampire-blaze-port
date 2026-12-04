@@ -8,7 +8,9 @@
  * Boxes are 96 rows apart, but the strip has a stray mark inside box 11, so from "Next, let's learn about
  * attacking!" on every box is one place earlier than its number in the original's order (no box 12). */
 #include "engine.h"
+#include "lang.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -104,11 +106,19 @@ static const char *const text_en[BOXES] = {
 	[51] = "The test is over. You did well!|If there is no problem, I will report|to the big boss. Good luck!!!",
 };
 
+/* the box's words in the chosen language (lang/ui.<language>.txt, "tut.<box>"), else the English above */
+static const char *box_text(int box)
+{
+	char id[16];
+	snprintf(id, sizeof(id), "tut.%d", box);
+	return L(id, text_en[box]);
+}
+
 /* a small picture cut out of the box before it is cleared */
 typedef struct { int w, h; uint16_t px[74 * 36]; } Icon;
 
 /* draws one line (with ^ and {n}) at (TEXT_X, y); returns its width in pixels. With dst NULL, only measures */
-static int put_line(Surface *dst, int y, const char *line, const Icon *icon, int icons, int *red)
+static int put_line(Surface *dst, int y, const char *line, const Icon *icon, int icons, int *red, int size)
 {
 	int x = TEXT_X;
 	char piece[160];
@@ -136,8 +146,8 @@ static int put_line(Surface *dst, int y, const char *line, const Icon *icon, int
 		while (q[k] && q[k] != '^' && q[k] != '{' && k < sizeof(piece) - 1) { piece[k] = q[k]; k++; }
 		piece[k] = 0;
 		if (k) {
-			if (dst) zg_text(dst, x, y, 16, *red ? gfx_rgb(255, 40, 40) : gfx_rgb(255, 255, 255), piece);
-			x += zg_text_width(16, piece);
+			if (dst) zg_text(dst, x, y + (16 - size) / 2, size, *red ? gfx_rgb(255, 40, 40) : gfx_rgb(255, 255, 255), piece);
+			x += zg_text_width(size, piece);
 		}
 		q += k;
 		if (*q == '^') { *red = !*red; q++; }
@@ -170,6 +180,19 @@ static void put_box(Surface *s, int box, const char *text)
 	char line[160];
 	int lines = 1;
 	for (const char *p = text; *p; p++) if (*p == '|') lines++;
+	/* a translation that is too long for the box is set in the small size, all of its lines */
+	int size = 16;
+	for (const char *p = text; size == 16; ) {
+		const char *end = strchr(p, '|');
+		const size_t len = end ? (size_t)(end - p) : strlen(p);
+		if (len < sizeof(line)) {
+			int r = 0;
+			memcpy(line, p, len); line[len] = 0;
+			if (put_line(NULL, 0, line, icon, nicons, &r, 16) > LINE_W) size = 10;
+		}
+		if (!end) break;
+		p = end + 1;
+	}
 	static const int tops3[3] = { 8, 35, 62 }, tops2[2] = { 22, 49 }, top1 = 36;
 	int n = 0, red = 0;
 	for (const char *p = text; ; ) {
@@ -178,7 +201,7 @@ static void put_box(Surface *s, int box, const char *text)
 		if (len < sizeof(line)) {
 			memcpy(line, p, len);
 			line[len] = 0;
-			put_line(s, y0 + (lines == 1 ? top1 : lines == 2 ? tops2[n] : tops3[n % 3]), line, icon, nicons, &red);
+			put_line(s, y0 + (lines == 1 ? top1 : lines == 2 ? tops2[n] : tops3[n % 3]), line, icon, nicons, &red, size);
 		}
 		n++;
 		if (!end) break;
@@ -191,7 +214,7 @@ void zg_tutorial_text(Surface *s)
 {
 	if (s->w != 448 || s->h != 5120) return;
 	for (int box = 1; box < BOXES; box++)
-		if (text_en[box]) put_box(s, box, text_en[box]);
+		if (text_en[box]) put_box(s, box, box_text(box));
 }
 
 /* the widest line of every box, in pixels, for checking that they fit (tools) */
@@ -209,7 +232,7 @@ int zg_tutorial_text_widest(int box)
 		if (len < sizeof(line)) {
 			memcpy(line, p, len);
 			line[len] = 0;
-			const int w = put_line(NULL, 0, line, icon, nicons, &red);
+			const int w = put_line(NULL, 0, line, icon, nicons, &red, 16);
 			if (w > widest) widest = w;
 		}
 		if (!end) break;
