@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <dirent.h>
 
 #include "PHL.h"
 #include "data.h"
@@ -255,12 +256,13 @@ static void prepare_cache(void)
 	mkdir("cache", 0777);
 	if (data_cache_setup("cache")) { fprintf(stderr, "cache: ready\n"); return; }
 	const int n = data_cache_count();
-	fprintf(stderr, "cache: making it for %d pictures\n", n);
+	fprintf(stderr, "cache: none yet (or the game's files changed): making it for %d pictures\n", n);
 	Surface screen = { SCREEN_W, SCREEN_H, PHL_Framebuffer() };
 	const int64_t t0 = PHL_Now();
 	int failed = 0, stopped = 0;
 	for (int i = 0; i < n && !stopped; i++) {
-		if (data_cache_bake_one(i) != 0) failed++;
+		if (data_cache_bake_one(i) != 0) { failed++; fprintf(stderr, "cache: picture %d could not be made\n", i); }
+		if (i % 15 == 14) fprintf(stderr, "cache: %d of %d done, %ld ms\n", i + 1, n, (long)((PHL_Now() - t0) / 1000000));
 		if (i % 4 == 0 || i == n - 1) {
 			PHL_ScanInput();
 			if (!PHL_MainLoop() || (btnSelect.held && btnStart.held)) { stopped = 1; break; }
@@ -282,7 +284,19 @@ static void prepare_cache(void)
 		}
 	}
 	if (!stopped && data_cache_finish() != 0) fprintf(stderr, "cache: could not write the stamp\n");
-	fprintf(stderr, "cache: %d pictures, %d failed, %ld ms%s\n", n, failed, (long)((PHL_Now() - t0) / 1000000), stopped ? " (stopped)" : "");
+	long bytes = 0; int files = 0;
+	{
+		DIR *d = opendir("cache");
+		struct dirent *e;
+		while (d && (e = readdir(d)) != NULL) {
+			char full[300]; struct stat st;
+			snprintf(full, sizeof(full), "cache/%s", e->d_name);
+			if (stat(full, &st) == 0 && S_ISREG(st.st_mode)) { bytes += (long)st.st_size; files++; }
+		}
+		if (d) closedir(d);
+	}
+	fprintf(stderr, "cache: %d pictures, %d failed, %ld ms%s; the cache folder holds %d files, %.1f MB\n", n, failed,
+	        (long)((PHL_Now() - t0) / 1000000), stopped ? " (stopped: it will be asked for again)" : "", files, bytes / 1048576.0);
 }
 
 int main(int argc, char **argv)
@@ -293,7 +307,11 @@ int main(int argc, char **argv)
 	long max_pictures = limit ? atol(limit) : 0;
 
 	setvbuf(stderr, NULL, _IOLBF, 0);
-	fprintf(stderr, "Vampire Blaze port, work in progress\n");
+	#ifdef VB_DEBUG
+	fprintf(stderr, "Vampire Blaze port 1.0.0 (development build, %s %s)\n", __DATE__, __TIME__);
+#else
+	fprintf(stderr, "Vampire Blaze port 1.0.0 (release build, %s %s)\n", __DATE__, __TIME__);
+#endif
 	if (data_open(where) != 0) {
 		char path[560];
 		where_text(path, sizeof(path));
