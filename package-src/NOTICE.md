@@ -7,6 +7,9 @@ endorsed by the game's makers. It is free and must not be sold.
   listed as dhr-Lab / dHR研, released 24 March 2026); its own credits read "RED式 DraculaGame Project
   2005~2007". Its files belong to its makers. The port runs the player's own copy, which the player copies
   from their Steam install into `gamedata/`; no game file is included, changed or written to.
+* **The cache** (`gamedata/cache`, made on the player's card by the first run) holds the player's own pictures in
+  a decoded, packed form for faster loading. It is made from the player's copy, stays on their card, and is not part
+  of this package.
 * **`vampireblaze.mipsel`** is a new engine written for this port from the behaviour of ZG-Engine 1.6 and
   2.6 as seen in the game's data. No code from ZG-Engine or its editor is in it. MIT licence
   (`licenses/port-mit.txt`).

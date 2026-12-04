@@ -193,6 +193,8 @@ void data_close(void)
 
 int data_is_folder(void) { return tree != NULL; }
 
+static uint32_t scene_hash; static long scene_size;
+
 DataEdition data_edition(void)
 {
 	static DataEdition known = DATA_NONE;
@@ -204,6 +206,7 @@ DataEdition data_edition(void)
 	uint32_t h = 0x811c9dc5u;
 	for (long i = 0; i < n; i++) h = (h ^ scn[i]) * 0x01000193u;
 	free(scn);
+	scene_hash = h; scene_size = n;
 	if (n == 165380 && h == 0x3d7f92ddu) known = DATA_STEAM;
 	else if (n == 102820 && h == 0xf28af46eu) known = DATA_FREEWARE;
 	else if (n > 130000) known = DATA_STEAM_OTHER;      /* the Steam scene list is longer than the 2007 one */
@@ -285,28 +288,223 @@ uint8_t *data_load(const char *name, long *size)
 	return NULL;
 }
 
-int data_load_image(const char *name, Surface *out, int keyed)
+/* ------------------------------------------------------------ the picture cache
+ * The first time the game is run, every picture of the player's copy is decoded once and kept, ready for use, in a
+ * folder of its own (cache/): as 16-bit pixels, packed with a simple run-length scheme that unpacks several times
+ * faster than a PNG decodes on the handheld. The player's own files are only read, never changed. A stamp file says
+ * which game files the cache was made from. */
+static char cache_dir[256];
+static int cache_on;
+static char **png_keys;         /* the pictures of the game folder: their names below the game's folder, lower case */
+static int png_count;
+#define CACHE_VERSION "vbc1"
+
+static void norm_key(const char *name, char *out, size_t n)
 {
-	long n;
-	uint8_t *file = data_load(name, &n);
-	if (!file) { fprintf(stderr, "data: %s not found\n", name); return -1; }
+	while (name[0] == '.' && (name[1] == '/' || name[1] == '\\')) name += 2;
+	size_t k = 0;
+	for (; *name && k + 1 < n; name++) out[k++] = (char)fold((unsigned char)*name);
+	out[k] = 0;
+}
+
+static void cache_file(const char *key, char *out, size_t n)
+{
+	uint32_t h = 0x811c9dc5u;
+	for (const char *c = key; *c; c++) h = (h ^ (unsigned char)*c) * 0x01000193u;
+	snprintf(out, n, "%s/%08x.vbi", cache_dir, h);
+}
+
+/* a picture as 16-bit pixels -> bytes: 16-bit control words, 0x8000 | n: the next pixel n times; n: n pixels follow */
+static size_t pack_pixels(const uint16_t *px, long count, uint8_t *out)
+{
+	size_t o = 0;
+	long i = 0;
+	while (i < count) {
+		long run = 1;
+		while (i + run < count && px[i + run] == px[i] && run < 32767) run++;
+		if (run >= 3) {
+			out[o++] = (uint8_t)((0x8000 | run) & 255); out[o++] = (uint8_t)((0x8000 | run) >> 8);
+			out[o++] = (uint8_t)(px[i] & 255); out[o++] = (uint8_t)(px[i] >> 8);
+			i += run;
+			continue;
+		}
+		long lit = 0;
+		while (i + lit < count && lit < 32767) {
+			long r2 = 1;
+			while (i + lit + r2 < count && px[i + lit + r2] == px[i + lit] && r2 < 3) r2++;
+			if (r2 >= 3) break;
+			lit++;
+		}
+		if (lit == 0) lit = 1;
+		out[o++] = (uint8_t)(lit & 255); out[o++] = (uint8_t)(lit >> 8);
+		for (long k = 0; k < lit; k++) { out[o++] = (uint8_t)(px[i + k] & 255); out[o++] = (uint8_t)(px[i + k] >> 8); }
+		i += lit;
+	}
+	return o;
+}
+
+static int unpack_pixels(const uint8_t *in, size_t n, uint16_t *px, long count)
+{
+	size_t o = 0;
+	long i = 0;
+	while (i < count) {
+		if (o + 2 > n) return -1;
+		const unsigned c = in[o] | (in[o + 1] << 8);
+		o += 2;
+		const long len = (long)(c & 0x7fff);
+		if (!len || i + len > count) return -1;
+		if (c & 0x8000) {
+			if (o + 2 > n) return -1;
+			const uint16_t v = (uint16_t)(in[o] | (in[o + 1] << 8));
+			o += 2;
+			for (long k = 0; k < len; k++) px[i + k] = v;
+		} else {
+			if (o + (size_t)len * 2 > n) return -1;
+			for (long k = 0; k < len; k++) px[i + k] = (uint16_t)(in[o + 2 * k] | (in[o + 2 * k + 1] << 8));
+			o += (size_t)len * 2;
+		}
+		i += len;
+	}
+	return 0;
+}
+
+/* the whole decode of a game picture: PNG (with the extra 'Z' in front) -> pixels with the colour key as black */
+static int decode_png(const uint8_t *file, long n, Surface *out, const char *name)
+{
 	int w, h, comp;
-	/* Vampire Blaze's pictures are PNGs with one extra byte ('Z') in front. */
 	const uint8_t *img = file;
 	long img_n = n;
 	if (n > 9 && file[0] == 'Z' && !memcmp(file + 1, "\x89PNG", 4)) { img++; img_n--; }
 	uint8_t *rgb = stbi_load_from_memory(img, (int)img_n, &w, &h, &comp, 3);
-	free(file);
 	if (!rgb) { fprintf(stderr, "data: %s: %s\n", name, stbi_failure_reason()); return -1; }
 	out->w = w;
 	out->h = h;
 	out->px = malloc((size_t)w * h * 2);
 	if (!out->px) { stbi_image_free(rgb); return -1; }
 	for (long i = 0; i < (long)w * h; i++) {
-		int r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
+		const int r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2];
 		/* the original runs in 16 bit colour: the colour key is black as 565 (0), nothing else */
 		out->px[i] = gfx_rgb(r, g, b);
 	}
 	stbi_image_free(rgb);
+	return 0;
+}
+
+static int cache_read(const char *key, Surface *out)
+{
+	char path[400];
+	cache_file(key, path, sizeof(path));
+	FILE *f = fopen(path, "rb");
+	if (!f) return -1;
+	uint8_t head[16];
+	if (fread(head, 1, sizeof(head), f) != sizeof(head) || memcmp(head, "VBI1", 4)) { fclose(f); return -1; }
+	const int w = head[4] | (head[5] << 8), h = head[6] | (head[7] << 8);
+	const size_t klen = head[8] | (head[9] << 8), dlen = (size_t)head[10] | ((size_t)head[11] << 8) | ((size_t)head[12] << 16) | ((size_t)head[13] << 24);
+	if (w <= 0 || h <= 0 || klen != strlen(key) || dlen > (size_t)w * h * 4 + 64) { fclose(f); return -1; }
+	char k[300];
+	uint8_t *data = malloc(dlen + 1);
+	if (klen >= sizeof(k) || fread(k, 1, klen, f) != klen || !data || fread(data, 1, dlen, f) != dlen || memcmp(k, key, klen)) { free(data); fclose(f); return -1; }
+	fclose(f);
+	out->w = w; out->h = h;
+	out->px = malloc((size_t)w * h * 2);
+	const int bad = !out->px || unpack_pixels(data, dlen, out->px, (long)w * h);
+	free(data);
+	if (bad) { free(out->px); out->px = NULL; return -1; }
+	return 0;
+}
+
+int data_load_image(const char *name, Surface *out, int keyed)
+{
+	(void)keyed;
+	if (cache_on) {
+		char key[300];
+		norm_key(name, key, sizeof(key));
+		if (cache_read(key, out) == 0) return 0;
+	}
+	long n;
+	uint8_t *file = data_load(name, &n);
+	if (!file) { fprintf(stderr, "data: %s not found\n", name); return -1; }
+	const int rc = decode_png(file, n, out, name);
+	free(file);
+	return rc;
+}
+
+/* the cache is made for these game files: the stamp says which (and of which version of the cache) */
+static void stamp_text(char *out, size_t n) { snprintf(out, n, CACHE_VERSION " %08x %ld %d\n", scene_hash, scene_size, png_count); }
+
+static void list_pngs(void)
+{
+	if (png_keys || !tree) return;
+	const size_t rl = strlen(root);
+	png_keys = calloc((size_t)tree_count + 1, sizeof(char *));
+	for (int i = 0; i < tree_count; i++) {
+		const char *k = tree[i].key;
+		const size_t n = strlen(k);
+		if (strncmp(k, root, rl) || n < 4 || strcmp(k + n - 4, ".png")) continue;
+		png_keys[png_count++] = strdup(k + rl);
+	}
+}
+
+int data_cache_setup(const char *dir)
+{
+	cache_on = 0;
+	snprintf(cache_dir, sizeof(cache_dir), "%s", dir);
+	if (getenv("VB_NOCACHE") || !tree || data_edition() == DATA_NONE) return 0;
+	list_pngs();
+	char path[300], want[80], have[80] = "";
+	snprintf(path, sizeof(path), "%s/stamp.txt", cache_dir);
+	stamp_text(want, sizeof(want));
+	FILE *f = fopen(path, "rb");
+	if (f) { size_t k = fread(have, 1, sizeof(have) - 1, f); have[k] = 0; fclose(f); }
+	cache_on = strcmp(want, have) == 0;
+	return cache_on;
+}
+
+int data_cache_ready(void) { return cache_on; }
+int data_cache_count(void) { list_pngs(); return png_count; }
+
+int data_cache_bake_one(int index)
+{
+	list_pngs();
+	if (index < 0 || index >= png_count) return -1;
+	const char *key = png_keys[index];
+	char path[400], tmp[420];
+	cache_file(key, path, sizeof(path));
+	{ Surface t; if (cache_read(key, &t) == 0) { free(t.px); return 0; } }       /* made already (an earlier, interrupted run) */
+	long n;
+	uint8_t *file = data_load(key, &n);
+	if (!file) return -1;
+	Surface s;
+	const int rc = decode_png(file, n, &s, key);
+	free(file);
+	if (rc) return -1;
+	const long count = (long)s.w * s.h;
+	uint8_t *buf = malloc((size_t)count * 4 + 64);
+	const size_t dlen = buf ? pack_pixels(s.px, count, buf) : 0;
+	free(s.px);
+	if (!buf) return -1;
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	FILE *f = fopen(tmp, "wb");
+	if (!f) { free(buf); return -1; }
+	const size_t klen = strlen(key);
+	uint8_t head[16] = { 'V', 'B', 'I', '1', (uint8_t)(s.w & 255), (uint8_t)(s.w >> 8), (uint8_t)(s.h & 255), (uint8_t)(s.h >> 8),
+	                     (uint8_t)(klen & 255), (uint8_t)(klen >> 8), (uint8_t)(dlen & 255), (uint8_t)((dlen >> 8) & 255), (uint8_t)((dlen >> 16) & 255), (uint8_t)((dlen >> 24) & 255), 0, 0 };
+	int ok = fwrite(head, 1, sizeof(head), f) == sizeof(head) && fwrite(key, 1, klen, f) == klen && fwrite(buf, 1, dlen, f) == dlen;
+	ok = (fclose(f) == 0) && ok;
+	free(buf);
+	if (!ok || rename(tmp, path) != 0) { remove(tmp); return -1; }
+	return 0;
+}
+
+int data_cache_finish(void)
+{
+	char path[300], text[80];
+	snprintf(path, sizeof(path), "%s/stamp.txt", cache_dir);
+	stamp_text(text, sizeof(text));
+	FILE *f = fopen(path, "wb");
+	if (!f) return -1;
+	fputs(text, f);
+	if (fclose(f) != 0) return -1;
+	cache_on = 1;
 	return 0;
 }

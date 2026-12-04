@@ -31,4 +31,13 @@ uint8_t *data_load(const char *name, long *size);
  * without it, the colours are kept as they are. 0 on success. */
 int data_load_image(const char *name, Surface *out, int keyed);
 
+/* The picture cache (see data.c): made on the first run, in a folder of its own.
+ * data_cache_setup: use the cache in `dir` if it was made for these game files (1), or not (0: it has to be made).
+ * To make it: data_cache_bake_one(0..data_cache_count()-1), then data_cache_finish(). Failures only mean slower loads. */
+int data_cache_setup(const char *dir);
+int data_cache_ready(void);
+int data_cache_count(void);
+int data_cache_bake_one(int index);
+int data_cache_finish(void);
+
 #endif

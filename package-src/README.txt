@@ -84,14 +84,24 @@ SAVES, SETTINGS AND LOGS
 ------------------------
   gamedata/gdata1.dat   the game's saved progress
   gamedata/system.ini   volumes and the speed counter
+  gamedata/cache/       the pictures of your copy of the game, made ready by the first run (see below). It can
+                        be deleted at any time; it is made again the next time.
   log.txt               what the port printed on its last run, ending with an exit code; the one before is
                         log.prev.txt. Send both if you report a problem.
+
+
+THE FIRST RUN
+-------------
+The first time the port starts with your game files (and again if they change), it shows "Getting the game
+ready" and a progress bar for about a minute. It decodes every picture of your copy once and keeps them, in a
+packed form, in gamedata/cache, so that stages then load several times faster. Your own game files are not
+changed. Select + Start skips it (stages then just load slower, and it asks again next time).
 
 
 GOOD TO KNOW
 ------------
   * The port draws 30 pictures a second and runs the game at its original speed (two game steps a picture).
-  * The first load of a stage takes a couple of seconds.
+  * Once the cache exists a stage loads in well under a second.
   * The tutorial's text is pictures in the original, in an English that is hard to follow. The port draws its
     own wording over it when the game loads (src/tutorial_text.c); nothing in your game files is changed.
   * Everything the port changes is done in memory while it runs; your copy of the game is never written to.

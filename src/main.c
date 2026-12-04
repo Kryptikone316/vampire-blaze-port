@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 #include "PHL.h"
 #include "data.h"
@@ -245,6 +246,45 @@ static void where_text(char *out, size_t size)
 	else snprintf(out, size, "gamedata/");
 }
 
+/* The first time the game is run (and again if its files change), every picture of the player's copy is decoded once
+ * and kept in cache/, in a form that loads several times faster; a progress bar is shown. Interrupting it
+ * (Select + Start) is harmless: what is done stays, and the game just loads slower until it is finished. */
+static void prepare_cache(void)
+{
+	if (!data_is_folder()) return;
+	mkdir("cache", 0777);
+	if (data_cache_setup("cache")) { fprintf(stderr, "cache: ready\n"); return; }
+	const int n = data_cache_count();
+	fprintf(stderr, "cache: making it for %d pictures\n", n);
+	Surface screen = { SCREEN_W, SCREEN_H, PHL_Framebuffer() };
+	const int64_t t0 = PHL_Now();
+	int failed = 0, stopped = 0;
+	for (int i = 0; i < n && !stopped; i++) {
+		if (data_cache_bake_one(i) != 0) failed++;
+		if (i % 4 == 0 || i == n - 1) {
+			PHL_ScanInput();
+			if (!PHL_MainLoop() || (btnSelect.held && btnStart.held)) { stopped = 1; break; }
+			gfx_fill(&screen, 0, 0, SCREEN_W, SCREEN_H, gfx_rgb(16, 8, 24));
+			gfx_fill(&screen, 14, 14, SCREEN_W - 28, 3, gfx_rgb(160, 30, 30));
+			zg_text(&screen, 28, 40, 24, gfx_rgb(255, 200, 60), "Getting the game ready");
+			zg_text(&screen, 28, 94, 16, gfx_rgb(225, 225, 225), "This happens once, the first time (and again if the");
+			zg_text(&screen, 28, 118, 16, gfx_rgb(225, 225, 225), "game's files change). It takes about a minute.");
+			zg_text(&screen, 28, 160, 16, gfx_rgb(225, 225, 225), "Your own game files are not changed.");
+			const int bar_w = SCREEN_W - 56, done = (int)((long)bar_w * (i + 1) / n);
+			gfx_fill(&screen, 26, 220, bar_w + 4, 28, gfx_rgb(200, 200, 220));
+			gfx_fill(&screen, 28, 222, bar_w, 24, gfx_rgb(16, 16, 40));
+			gfx_fill(&screen, 28, 222, done, 24, gfx_rgb(255, 140, 0));
+			char line[64];
+			snprintf(line, sizeof(line), "%d of %d", i + 1, n);
+			zg_text(&screen, 28, 262, 16, gfx_rgb(180, 180, 200), line);
+			zg_text(&screen, 28, SCREEN_H - 40, 12, gfx_rgb(150, 150, 150), "Select + Start: skip this (loads are slower then)");
+			PHL_Present();
+		}
+	}
+	if (!stopped && data_cache_finish() != 0) fprintf(stderr, "cache: could not write the stamp\n");
+	fprintf(stderr, "cache: %d pictures, %d failed, %ld ms%s\n", n, failed, (long)((PHL_Now() - t0) / 1000000), stopped ? " (stopped)" : "");
+}
+
 int main(int argc, char **argv)
 {
 	static ZgGame game;
@@ -294,6 +334,7 @@ int main(int argc, char **argv)
 	fprintf(stderr, "game files: %s\n", edition == DATA_STEAM ? "Steam release (known build)" :
 	        edition == DATA_FREEWARE ? "2007 freeware archive" : "newer or different Steam build (not tested)");
 	if (PHL_Init() != 0) return 3;
+	prepare_cache();
 	static ExitMenu exitmenu;
 	exitmenu_load(&exitmenu, &game);
 	Options options;
