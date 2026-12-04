@@ -87,9 +87,11 @@ LANGUAGES
 English, Japanese, German, Spanish, French, Italian, Polish, Portuguese (Brazil), Russian, Turkish and
 Simplified Chinese. Choose with the LANGUAGE line of CONFIG on the title menu (or in the Options menu); it is
 remembered (language= in gamedata/system.ini).
-What changes: the port's own screens, the title menu and CONFIG words, the pause panel's words and the whole
-tutorial. What stays English: the rest of the game's own pictures (the HUD, stage names, stage clear and game
-over screens, the key-config screens, and so on): they are pictures in the game's files.
+What changes: every word of the game. The port's own screens, the title menu, CONFIG, the pause panel, the
+whole tutorial, the HUD labels, the stage names, the stage-clear screen, game over and the trial's end message,
+player select, stage select, the key-config and gallery screens and the credits' roles. The game keeps its words in
+its pictures, so the port paints the new words over them as each picture is loaded (your files are not changed).
+What stays: the names in the credits, and the button names Joy1..Joy4, Shift, Z, X, C on the key-config screen.
 The translations are unofficial drafts that no native speaker has checked. Every word is in a plain text file,
 lang/ui.<code>.txt (UTF-8, "id=text", "|" starts a new line), which you can correct or translate afresh; the
 file ui.en.txt lists them all. Characters the program's font does not have are not drawn.
