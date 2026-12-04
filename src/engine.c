@@ -54,6 +54,15 @@ static float mirrored_number_x(const ZgGame *g, int obj, float x, int screen_w)
 
 /* ------------------------------------------------------------- scenes */
 
+/* the script that runs the stage-clear sequence: a timer in its b0 (shutters at 120, the tally 200..760, a prompt waiting at 829) */
+enum { CLEAR_SCRIPT = 204, CLEAR_PROMPT = 829 };
+
+int zg_clear_running(const ZgGame *g)
+{
+	if (g->clear_obj < 0 || g->clear_obj >= g->scene.total) return 0;
+	return zg_geti((ZgGame *)g, g->clear_obj, R_STATE) == ZG_ACTIVE && zg_geti((ZgGame *)g, g->clear_obj, R_B) < CLEAR_PROMPT;
+}
+
 static int load_scene(ZgGame *g, int id)
 {
 	ZgScene next;
@@ -97,6 +106,10 @@ static int load_scene(ZgGame *g, int id)
 	g->loads++;
 	g->paused = 0;
 	g->weapon_change = 0;
+	g->fast_forward = 0;
+	g->clear_obj = -1;
+	for (int e = next.charstart; e < next.total; e++)
+		if (zg_geti(g, e, R_SCRIPTID) == CLEAR_SCRIPT && zg_geti(g, e, R_KIND) == ZG_KIND_CHAR) { g->clear_obj = e; break; }
 	zg_patch_scripts(g);
 	g->shut_on = 0;
 	if (g->level && id == SCENE_STAGE1 && zg_level_apply(g)) {
@@ -507,7 +520,9 @@ static void draw_layer(ZgGame *g, int ev, Picture *p)
 		if (y < 0) y -= 0.99f;
 		zg_setf(g, c, R_XDWPOS, x);
 		zg_setf(g, c, R_YDWPOS, y);
+		const int whole_screen = zg_geti(g, c, R_DRAWX2) - zg_geti(g, c, R_DRAWX1) >= SCREEN_W - 8 && zg_geti(g, c, R_DRAWY2) - zg_geti(g, c, R_DRAWY1) >= SCREEN_H - 8;
 		if (p->dst && zg_geti(g, c, R_DRAWFN) != ZG_DRAW_NONE && !(g->hide_text && layer == LAYER_WORDS)
+		    && !(g->fast_forward && whole_screen && zg_geti(g, c, R_DRAWFN) >= ZG_DRAW_3D_NORMAL)
 		    && !as_backdrop(g, c, p)) {
 			settle(p);
 			const int moved = layer == LAYER_WORDS && zg_mirrored(g)

@@ -17,6 +17,7 @@
 #define SCENE_TITLE 1
 #define PICTURE_RATE 30
 #define STEPS_PER_PICTURE 2
+#define FAST_FORWARD_STEPS 6    /* steps a picture while a button is held through the stage-clear sequence */
 #define WEAPON_TIPS 6          /* the weapon-panel tip is shown for this many panels, then no more */
 #define START_DELAY 0          /* steps Start is held before it counts (0: at once; never while Select is down) */
 
@@ -387,7 +388,12 @@ int main(int argc, char **argv)
 				continue;
 			}
 		}
-		for (int s = 0; s < STEPS_PER_PICTURE && !game.quit; s++) {
+		/* the stage-clear sequence can be sped up: hold A, B, X, Y or Start. The score still builds, in front of you,
+		 * only faster, and the full-screen fades are left out */
+		const int fast = zg_clear_running(&game) && (btnA.held || btnB.held || btnX.held || btnY.held || btnStart.held);
+		game.fast_forward = fast;
+		const int steps_now = fast ? FAST_FORWARD_STEPS : STEPS_PER_PICTURE;
+		for (int s = 0; s < steps_now && !game.quit; s++) {
 			/* a key held while the scene changed counts again only
 			 * after it has been let go, so one press never acts twice */
 			unsigned k = read_keys(game.scene.id, &game);
@@ -410,7 +416,7 @@ int main(int argc, char **argv)
 				if (game.global[3] < 3) game.global[3] = 3;
 			}
 #endif
-			zg_game_step(&game, for_game, s == STEPS_PER_PICTURE - 1 ? &screen : NULL);
+			zg_game_step(&game, for_game, s == steps_now - 1 ? &screen : NULL);
 #ifdef VB_DEBUG
 			/* what happens while playing, in the log: keys, score (g7), health (g8), lives (g3), weapon (g11);
 			 * a line whenever one of them changes, at most 4000 lines */

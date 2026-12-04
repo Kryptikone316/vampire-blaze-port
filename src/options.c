@@ -80,6 +80,7 @@ static const char *const help_text[HELP_PAGES][11] = {
 	  "Select + Start: leave the game.",
 	  "",
 	  "In menus, A or B or Start decides.",
+	  "Stage clear: hold A or B to speed it up.",
 	  0 },
 	{ "Candles hold weapon panels, crystals, food.",
 	  "Taking a PANEL changes your weapon for",
