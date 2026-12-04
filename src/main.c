@@ -268,6 +268,8 @@ int main(int argc, char **argv)
 			"Then copy the game's folder \"vampireblaze\"",
 			"(the one with scene.scn in it) here:",
 			path,
+			"",
+			"!See README.txt: from a Steam install, or SteamCMD.",
 			0 };
 		say_on_screen(lines, 120);
 		return 2;

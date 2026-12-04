@@ -1,33 +1,50 @@
 Vampire Blaze for the Datafrog SF3500
 =====================================
 
-An unofficial port of "Vampire Blaze", the free Windows platform game (originally from the Japanese doujin
+An unofficial, fan-made port of "Vampire Blaze", the free Windows platform game (originally from the Japanese doujin
 scene; on Steam as "VampireBlaze", free to play, by dhr-Lab / dHR研, released 24 March 2026). The game's own
 credits read: RED式 DraculaGame Project (2005~2007). It is a classic Castlevania-style action game with two
 playable characters, seven stages and six extra ones.
 
 The original is a Windows program on ZG-Engine. This port is a new engine that runs the game's own files.
-It is not made or endorsed by the game's makers.
+It is a fan project, not made, checked or endorsed by the game's makers.
 
 THIS PACKAGE DOES NOT CONTAIN THE GAME. You bring your own copy: the game is free on Steam.
 
 
 GETTING THE GAME'S FILES  (once, on a PC)
 -----------------------------------------
- 1. In Steam, add "Vampire Blaze" (app 4434310, free) to your library and install it.
- 2. Right-click it > Manage > Browse local files. In the folder that opens there is a folder named
-    "vampireblaze" with scene.scn, BMP, MUSIC, ST00 ... in it (about 57 MB).
- 3. Copy that whole "vampireblaze" folder into the port's  gamedata  folder on the card, so that this exists:
+Either way, what you need is the game's "vampireblaze" folder: the one with scene.scn, BMP, MUSIC, ST00 ... in
+it (about 57 MB). It goes into the port's gamedata folder on the card. There are two ways to get it.
+
+  A. From a normal Steam install
+     1. In Steam, add "Vampire Blaze" (app 4434310, free) to your library and install it.
+     2. Right-click it > Manage > Browse local files. In the folder that opens, find the folder named
+        "vampireblaze" (Windows: ...\steamapps\common\vampireblaze\vampireblaze; Linux:
+        ~/.steam/steam/steamapps/common/vampireblaze/vampireblaze).
+     3. Copy that whole folder into the port's gamedata folder.
+
+  B. With SteamCMD (no game launch, no Windows needed)
+     This downloads exactly the files of the build the port was made for (Steam build 22208563, March 2026):
+         steamcmd +login <your Steam name> +download_depot 4434310 4434311 4239424815744169789 +quit
+     (4434310 is the app, 4434311 its only depot, the long number the build's manifest.) SteamCMD says where it
+     put the files: a folder like  steamapps/content/app_4434310/depot_4434311  . Copy what is in it (the
+     "vampireblaze" folder, or the whole depot folder) into the port's gamedata folder.
+     If a login with your account is refused for this free game, an anonymous login (+login anonymous) may do.
+
+In both cases, afterwards this must exist on the card:
         roms/ports/vampireblaze/gamedata/vampireblaze/scene.scn
-    (The port looks for scene.scn anywhere below gamedata.)
-The port was made for Steam build 22208563 (March 2026). Other builds may not run; if the files are missing or
-not recognised, the game says so on the screen and tells you where to put them.
+(The port looks for scene.scn anywhere below gamedata, so an extra folder level does no harm.)
+
+The port was made for Steam build 22208563 (manifest 4239424815744169789). A newer build of the game may not
+run; if the files are missing or not recognised, the port says so on the screen and tells you where to put them.
 
 
 INSTALL
 -------
 Unpack the download into the card's roms/ports/ folder. It holds "Vampire Blaze.sh", the "vampireblaze" folder
-and the box art in .res. Add the game's files as above, then start Vampire Blaze from the Ports list.
+and the box art in .res. Put the game's files into its gamedata folder as above (do this once), then start
+Vampire Blaze from the Ports list.
 
 
 CONTROLS

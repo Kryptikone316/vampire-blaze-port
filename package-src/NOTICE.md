@@ -1,7 +1,7 @@
 # Notice
 
-This package is an unofficial port of **Vampire Blaze** to the Datafrog SF3500. It is not made or endorsed by
-the game's makers. It is free and must not be sold.
+This package is an unofficial port of **Vampire Blaze** to the Datafrog SF3500. It is a fan project, not made, checked or
+endorsed by the game's makers. It is free and must not be sold.
 
 * **The game is not in this package.** Vampire Blaze is free on Steam (app 4434310; developer and publisher
   listed as dhr-Lab / dHR研, released 24 March 2026); its own credits read "RED式 DraculaGame Project

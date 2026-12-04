@@ -1,16 +1,26 @@
 VAMPIRE BLAZE - where the game's files go
 ==========================================
 
-This port runs the game "Vampire Blaze" (free on Steam, app 4434310). It does not contain the game:
-you bring your own copy.
+This fan-made port runs the game "Vampire Blaze" (free on Steam, app 4434310). It does not contain the game:
+you bring your own copy of its files, and put them in THIS folder (gamedata).
 
-1. On a PC, install the game from Steam (it is free): add "Vampire Blaze" to your library and install it.
-2. Find its install folder. Inside it there is a folder called "vampireblaze" which holds scene.scn,
-   BMP, MUSIC, ST00 ... (about 57 MB). In Steam: right-click the game > Manage > Browse local files.
-3. Copy that whole folder "vampireblaze" into THIS folder (gamedata), so that you have
-       gamedata/vampireblaze/scene.scn
-   Anywhere below gamedata works; the port looks for scene.scn.
-4. Start "Vampire Blaze" from the Ports menu.
+What you need is the game's folder called "vampireblaze" (it holds scene.scn, BMP, MUSIC, ST00 ..., about 57 MB).
+After copying you must have:
+        gamedata/vampireblaze/scene.scn
+(any folder level below gamedata works; the port looks for scene.scn.)
 
-The game builds the port was made for: Steam build 22208563 (March 2026). Other builds may not run.
-Saves and settings are written into this folder.
+Two ways to get it, on a PC:
+
+ A. From a Steam install: install the free game in Steam, then right-click it > Manage > Browse local files,
+    and copy the folder "vampireblaze" from there into this folder.
+       Windows: ...\steamapps\common\vampireblaze\vampireblaze
+       Linux:   ~/.steam/steam/steamapps/common/vampireblaze/vampireblaze
+
+ B. With SteamCMD, which fetches exactly the right build without installing the game:
+       steamcmd +login <your Steam name> +download_depot 4434310 4434311 4239424815744169789 +quit
+    Copy what SteamCMD downloaded (steamapps/content/app_4434310/depot_4434311) into this folder.
+    (If your login is refused for this free game, try +login anonymous.)
+
+The build the port was made for: Steam build 22208563 (March 2026), manifest 4239424815744169789.
+Other builds may not run. Saves and settings are written into this folder.
+Then start "Vampire Blaze" from the Ports menu.
