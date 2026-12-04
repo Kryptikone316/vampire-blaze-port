@@ -324,6 +324,7 @@ int main(int argc, char **argv)
 	Perf perf;
 	perf_reset(&perf, next);
 	unsigned blocked = 0;           /* keys held across a scene change */
+	long unlock_banner_until = 0;    /* the picture count the "debug menu unlocked" note is shown until */
 	int64_t fps_t0 = next;          /* the speed shown on the HUD: game steps a second, measured over a second */
 	long fps_s0 = game.steps;
 	int scene = game.scene.id;
@@ -338,6 +339,36 @@ int main(int argc, char **argv)
 		if (!PHL_MainLoop()) break;
 		int loaded = 0;
 
+		/* The hidden debug menu: on the title menu, Up Down Up Down Left Right Left Right L1 R1 (one button at a
+		 * time, in that order; any other button starts again) unlocks its rows in the Options menu until the game
+		 * is left. */
+		{
+			static int at;
+			static long banner_until;
+			static const int combo[10] = { 1, 2, 1, 2, 3, 4, 3, 4, 5, 6 };    /* 1 up 2 down 3 left 4 right 5 L1 6 R1 */
+			const int title_menu = game.scene.id == 1 && 76 < game.scene.total && zg_geti(&game, 76, R_STATE) == ZG_ACTIVE;
+			int pressed = 0, many = 0;
+			if (btnUp.pressed) { pressed = 1; many++; }
+			if (btnDown.pressed) { pressed = 2; many++; }
+			if (btnLeft.pressed) { pressed = 3; many++; }
+			if (btnRight.pressed) { pressed = 4; many++; }
+			if (btnL.pressed) { pressed = 5; many++; }
+			if (btnR.pressed) { pressed = 6; many++; }
+			if (btnA.pressed || btnB.pressed || btnX.pressed || btnY.pressed || btnStart.pressed || btnSelect.pressed) many += 2;
+			if (!title_menu || options.open || options.debug) at = 0;
+			else if (many) {
+				if (many == 1 && pressed == combo[at]) {
+					if (++at == 10) {
+						at = 0;
+						options.debug = 1;
+						banner_until = total + 90;
+						fprintf(stderr, "debug menu unlocked\n");
+						if (sound) { const AudioEvent ok = { AUDIO_SFX, 1, 0, game.scene.id }; sound_event(&ok); }
+					}
+				} else at = (many == 1 && pressed == combo[0]) ? 1 : 0;
+			}
+			unlock_banner_until = banner_until;
+		}
 		/* Select opens our Options; the game stands still while they are up */
 		{
 			unsigned ok = 0;
@@ -358,14 +389,13 @@ int main(int argc, char **argv)
 			}
 #ifdef VB_DEBUG
 			if (options.want_dump) { static int dumps; options.want_dump = 0; dump_state(&game, &screen, ++dumps); }
+#endif
 			if (options.weapon_set) {
 				game.global[11] = options.weapon;
 				fprintf(stderr, "options: weapon set to %d (g11=%d g42=%d)\n", options.weapon, game.global[11], game.global[42]);
 				options.weapon_set = 0;
 			}
 			if (!was_open && open) options.weapon = game.global[11] >= 0 && game.global[11] < OPT_WEAPONS ? game.global[11] : 0;
-#endif
-#ifdef VB_DEBUG
 			if (options.go_stage) {
 				Surface *scr = &screen;
 				gfx_fill(scr, 0, 0, scr->w, scr->h, 0);
@@ -378,7 +408,6 @@ int main(int argc, char **argv)
 				blocked = read_keys(scene, &game);
 				loaded = 1;
 			}
-#endif
 			if (open) {
 				fps_t0 = PHL_Now(); fps_s0 = game.steps;       /* standing still is not slowness */
 				options_draw(&options, &screen);
@@ -408,14 +437,12 @@ int main(int argc, char **argv)
 			key_history[key_steps++ % KEY_HISTORY] = for_game;
 #endif
 			const long loads = game.loads;
-#ifdef VB_DEBUG
-			/* debug: invulnerable. Health stays full while the hero is alive (a fall into a pit still costs a life, as
+			/* hidden menu: invulnerable. Health stays full while the hero is alive (a fall into a pit still costs a life, as
 			 * in the game), and lives are kept at three so that it never ends in game over. */
 			if (options.invuln && ((game.scene.id >= 3 && game.scene.id <= 15) || game.scene.id == 24)) {
 				if (game.global[8] > 0) game.global[8] = 16;
 				if (game.global[3] < 3) game.global[3] = 3;
 			}
-#endif
 			zg_game_step(&game, for_game, s == steps_now - 1 ? &screen : NULL);
 #ifdef VB_DEBUG
 			/* what happens while playing, in the log: keys, score (g7), health (g8), lives (g3), weapon (g11);
@@ -465,6 +492,7 @@ int main(int argc, char **argv)
 			game.fps = fps < 1 ? 1 : fps > 60 ? 60 : fps;
 			fps_t0 = now; fps_s0 = game.steps;
 		}
+		if (total < unlock_banner_until) options_banner(&screen, "Debug menu unlocked", "It is in the Options menu (Select).");
 		const int64_t t1 = PHL_Now(), cpu1 = PHL_ThreadCpu();
 		PHL_Present();
 		const int64_t t2 = PHL_Now();

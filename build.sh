@@ -1,17 +1,29 @@
 #!/bin/bash
-# ./build.sh          PC build (build-host/)
-# ./build.sh sf3500   handheld build (build-sf3500/), toolchain as for the HCL port
+# ./build.sh                  PC build (build-host/)
+# ./build.sh sf3500           handheld build with the development aids (build-sf3500/): log trace, hit log, state dump
+# ./build.sh sf3500 release   handheld build for giving out (build-sf3500-release/): without them
+# ./build.sh release          PC build without them (build-host-release/)
+# The toolchain is the one of the HCL port (Buildroot, Codescape MIPS).
 set -e
 cd "$(dirname "$0")"
-if [ "${1:-}" = sf3500 ]; then
+TARGET=host; REL=OFF; SUFFIX=
+for a in "$@"; do
+	case $a in
+		sf3500) TARGET=sf3500 ;;
+		release) REL=ON; SUFFIX=-release ;;
+		*) echo "usage: ./build.sh [sf3500] [release]" >&2; exit 2 ;;
+	esac
+done
+if [ "$TARGET" = sf3500 ]; then
 	# SF3500_TC = the "host" folder of the Buildroot (Codescape MIPS) toolchain
 	export SF3500_TC=${SF3500_TC:-$HOME/handhelds/sf3000-work/buildroot/output/host}
 	TF=$PWD/cmake/sf3500-toolchain.cmake
-	cmake -S . -B build-sf3500 -DSF3500=ON -DCMAKE_TOOLCHAIN_FILE="$TF" >/dev/null
-	cmake --build build-sf3500 -j"$(nproc)"
-	SF3500_BIN=$SF3500_TC/bin
-	for p in vampireblaze; do "$SF3500_BIN/mips-mti-linux-gnu-strip" -o build-sf3500/$p.mipsel build-sf3500/$p; done
+	B=build-sf3500$SUFFIX
+	cmake -S . -B $B -DSF3500=ON -DVB_RELEASE=$REL -DCMAKE_TOOLCHAIN_FILE="$TF" >/dev/null
+	cmake --build $B -j"$(nproc)"
+	for p in vampireblaze; do "$SF3500_TC/bin/mips-mti-linux-gnu-strip" -o $B/$p.mipsel $B/$p; done
 else
-	cmake -S . -B build-host >/dev/null
-	cmake --build build-host -j"$(nproc)"
+	B=build-host$SUFFIX
+	cmake -S . -B $B -DVB_RELEASE=$REL >/dev/null
+	cmake --build $B -j"$(nproc)"
 fi
