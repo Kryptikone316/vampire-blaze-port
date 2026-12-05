@@ -88,7 +88,7 @@ English, Japanese, German, Spanish, French, Italian, Polish, Portuguese (Brazil)
 Simplified Chinese. Choose with the LANGUAGE line of CONFIG on the title menu (or in the Options menu); it is
 remembered (language= in gamedata/system.ini).
 What changes: every word of the game. The port's own screens, the title menu, CONFIG, the pause panel, the
-whole tutorial, the HUD labels, the stage names, the stage-clear screen, game over and the trial's end message,
+whole tutorial, the HUD labels, the stage names, the stage-clear screen, game over and the "trial version ends here" message screen that is still in the game's files,
 player select, stage select, the key-config and gallery screens and the credits' roles. The game keeps its words in
 its pictures, so the port paints the new words over them as each picture is loaded (your files are not changed).
 What stays: the names in the credits, and the button names Joy1..Joy4, Shift, Z, X, C on the key-config screen.

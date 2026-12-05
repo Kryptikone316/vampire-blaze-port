@@ -3,7 +3,7 @@
  * A scene's events are fixed records of 1032 bytes. The original engine uses
  * the record itself as the running object, so the offsets below are both the
  * file layout and the object layout. They come from zg.exe's functions for the
- * script variables (names as in nemoj's ZGE). Notes/FINDINGS.md has more. */
+ * script variables (names as in nemoj's ZGE). docs/ENGINE-NOTES.md has more. */
 #ifndef ZG_H
 #define ZG_H
 
