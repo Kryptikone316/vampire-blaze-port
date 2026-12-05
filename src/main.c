@@ -351,7 +351,7 @@ int main(int argc, char **argv)
 	#ifdef VB_DEBUG
 	fprintf(stderr, "Vampire Blaze port 1.0.0 (development build, %s %s)\n", __DATE__, __TIME__);
 #else
-	fprintf(stderr, "Vampire Blaze port 1.0.0 (release build, %s %s)\n", __DATE__, __TIME__);
+	fprintf(stderr, "Vampire Blaze port 1.0.0 (release build)\n");
 #endif
 	early_language();
 	if (data_open(where) != 0) {
