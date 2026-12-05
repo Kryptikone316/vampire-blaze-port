@@ -59,10 +59,6 @@ help.3.7=e ataque, ou mire para cima.
 help.3.8=DEFESA para ataques que piscam em vermelho.
 help.3.9=ESQUIVA (sem arma, barra cheia) evita tudo.
 
-tip.new1=ARMA NOVA!  PULO + ATAQUE agora
-tip.new2=mantém a arma que você tem.
-tip.panel1=Dica: enquanto uma placa é pega,
-tip.panel2=PULO + ATAQUE juntos mantém sua arma.
 
 hint.select=SELECT: opções e ajuda
 

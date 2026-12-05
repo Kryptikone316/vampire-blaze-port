@@ -59,10 +59,6 @@ help.3.7=et attaquez, ou visez vers le haut.
 help.3.8=La GARDE arrête les attaques qui clignotent en rouge.
 help.3.9=ESQUIVE (sans arme, jauge pleine) évite tout.
 
-tip.new1=NOUVELLE ARME !  SAUT + ATTAQUE maintenant
-tip.new2=garde l'arme que vous avez.
-tip.panel1=Astuce : pendant qu'une plaque est prise,
-tip.panel2=SAUT + ATTAQUE ensemble garde votre arme.
 
 cache.head=Préparation du jeu
 cache.1=Cela n'arrive qu'une fois, la première fois (et si

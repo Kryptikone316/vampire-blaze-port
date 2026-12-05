@@ -59,10 +59,6 @@ help.3.7=und greife an oder ziele nach oben.
 help.3.8=BLOCKEN hält rot blinkende Angriffe auf.
 help.3.9=AUSWEICHEN (ohne Waffe, volle Leiste) weicht allem aus.
 
-tip.new1=NEUE WAFFE!  SPRUNG + ANGRIFF jetzt
-tip.new2=behält die Waffe, die du hast.
-tip.panel1=Tipp: Während eine Platte genommen wird,
-tip.panel2=behält SPRUNG + ANGRIFF zusammen deine Waffe.
 
 cache.head=Das Spiel wird vorbereitet
 cache.1=Das passiert nur beim ersten Mal (und wieder, wenn

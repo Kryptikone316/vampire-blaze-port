@@ -22,7 +22,6 @@
 #define PICTURE_RATE 30
 #define STEPS_PER_PICTURE 2
 #define FAST_FORWARD_STEPS 6    /* steps a picture while a button is held through the stage-clear sequence */
-#define WEAPON_TIPS 6          /* the weapon-panel tip is shown for this many panels, then no more */
 #define START_DELAY 0          /* steps Start is held before it counts (0: at once; never while Select is down) */
 
 /* Controls: the original's Shift (button 1) starts and pauses, Z (button 2) guards or dodges,
@@ -57,11 +56,12 @@ static int start_scene = 1;     /* system.ini "scene=": where to begin (debug bu
 /* replaced whole, so it is never left half written */
 static int g_language = ZG_ENGLISH;     /* the language chosen (kept in system.ini) */
 
-static void write_settings(int music, int sfx, int hints, int show_fps)
+static void write_settings(int music, int sfx, int hints, int show_fps)   /* hints: unused since the weapon-panel tip is gone */
 {
+	(void)hints;
 	FILE *f = fopen("system.ini.new", "w");
 	if (!f) return;
-	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n# the speed counter in the HUD: 1 shown, 0 hidden\r\nshow_fps=%d\r\n# how often the weapon-panel tip has been shown\r\nweapon_tips=%d\r\n# the language: en_US ja_JP de_DE es_ES fr_FR it_IT pl_PL pt_BR ru_RU tr_TR zh_CN\r\nlanguage=%s\r\n", music, sfx, show_fps, hints, lang_code(g_language));
+	fprintf(f, "# volumes, 0 to 100\r\nmusic=%d\r\nsfx=%d\r\n# the speed counter in the HUD: 1 shown, 0 hidden\r\nshow_fps=%d\r\n# the language: en_US ja_JP de_DE es_ES fr_FR it_IT pl_PL pt_BR ru_RU tr_TR zh_CN\r\nlanguage=%s\r\n", music, sfx, show_fps, lang_code(g_language));
 	if (fclose(f) != 0 || rename("system.ini.new", "system.ini") != 0)
 		fprintf(stderr, "settings: could not write system.ini\n");
 }
@@ -574,23 +574,6 @@ int main(int argc, char **argv)
 		}
 		if (game.quit) break;
 		exitmenu_draw(&exitmenu, &game, &screen);
-		/* the weapon-panel tip: while a panel is being taken (the moment to cancel), and a little after */
-		{
-			static long seen_changes, tip_until;
-			if (game.weapon_changes != seen_changes) {
-				seen_changes = game.weapon_changes;
-				if (options.hints_shown < WEAPON_TIPS) {
-					options.hints_shown++;
-					tip_until = game.steps + 60 * 4;
-					write_settings(options.music, options.sfx, options.hints_shown, options.show_fps);
-				}
-			}
-			if (game.weapon_change && game.steps < tip_until)
-				options_banner(&screen, L("tip.new1", "NEW WEAPON!  JUMP + ATTACK now"), L("tip.new2", "keeps the weapon you have."));
-			else if (game.steps < tip_until)
-				options_banner(&screen, L("tip.panel1", "Tip: while a panel is being taken,"), L("tip.panel2", "JUMP + ATTACK together keeps your weapon."));
-		}
-
 		if (loaded) { fps_t0 = PHL_Now(); fps_s0 = game.steps; }      /* a load is not slowness */
 		else if (PHL_Now() - fps_t0 >= 1000000000LL) {
 			const int64_t now = PHL_Now();

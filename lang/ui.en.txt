@@ -139,12 +139,6 @@ help.3.7=and attack, or aim up.
 help.3.8=GUARD stops attacks that flash red.
 help.3.9=DODGE (no weapon, full gauge) avoids all.
 
-# Tips
-tip.new1=NEW WEAPON!  JUMP + ATTACK now
-tip.new2=keeps the weapon you have.
-tip.panel1=Tip: while a panel is being taken,
-tip.panel2=JUMP + ATTACK together keeps your weapon.
-
 # Title screen
 hint.select=SELECT: options and help
 
