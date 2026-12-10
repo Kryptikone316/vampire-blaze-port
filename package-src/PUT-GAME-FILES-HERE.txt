@@ -7,7 +7,7 @@ you bring your own copy of its files, and put them in THIS folder (gamedata).
 What you need is the game's folder called "vampireblaze" (it holds scene.scn, BMP, MUSIC, ST00 ..., about 57 MB).
 After copying you must have:
         gamedata/vampireblaze/scene.scn
-(any folder level below gamedata works; the port looks for scene.scn.)
+(the folder itself goes in gamedata, not its contents and not an extra folder around it.)
 
 Two ways to get it, on a PC:
 

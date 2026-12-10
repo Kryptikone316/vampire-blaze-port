@@ -34,10 +34,11 @@ it (about 57 MB). It goes into the port's gamedata folder on the card. There are
 
 In both cases, afterwards this must exist on the card:
         roms/ports/vampireblaze/gamedata/vampireblaze/scene.scn
-(The port looks for scene.scn anywhere below gamedata, so an extra folder level does no harm.)
+(The folder itself goes in gamedata, not its contents and not an extra folder around it.)
 
-The port was made for Steam build 22208563 (manifest 4239424815744169789). A newer build of the game may not
-run; if the files are missing or not recognised, the port says so on the screen and tells you where to put them.
+The port was made for Steam build 22208563 (manifest 4239424815744169789). A newer build of the game is tried but
+is untested, and may not run; SteamCMD with the manifest above always fetches the tested build. If the files are
+missing, or are not a Steam release of the game, the port says so on the screen and tells you where to put them.
 
 
 INSTALL
